@@ -14,13 +14,13 @@ public class MembershipService {
  String role=requireRole(organization,email);
  if(java.util.Arrays.stream(allowed).noneMatch(role::equals))throw new AccessDeniedException("Insufficient role");
  }
- public record OrganizationSummary(UUID organizationId,String role){}
- public record MemberSummary(String email,String role){}
+ public record OrganizationSummary(UUID organizationId,String name,String role){}
+ public record MemberSummary(UUID accountId,String email,String role){}
  public java.util.List<OrganizationSummary> organizations(String email){
- return jdbc.query("select m.organization_id,m.role from membership m join account a on a.id=m.account_id where a.email=? and a.enabled order by m.organization_id",(rs,n)->new OrganizationSummary(rs.getObject(1,UUID.class),rs.getString(2)),email);
+ return jdbc.query("select m.organization_id,o.name,m.role from membership m join organization o on o.id=m.organization_id join account a on a.id=m.account_id where a.email=? and a.enabled order by m.organization_id",(rs,n)->new OrganizationSummary(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3)),email);
  }
  public java.util.List<MemberSummary> members(UUID organization,String email){
  requireAnyRole(organization,email,"ADMIN");
- return jdbc.query("select a.email,m.role from membership m join account a on a.id=m.account_id where m.organization_id=? and a.enabled order by a.email",(rs,n)->new MemberSummary(rs.getString(1),rs.getString(2)),organization);
+ return jdbc.query("select a.id,a.email,m.role from membership m join account a on a.id=m.account_id where m.organization_id=? and a.enabled order by a.email",(rs,n)->new MemberSummary(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3)),organization);
  }
 }
