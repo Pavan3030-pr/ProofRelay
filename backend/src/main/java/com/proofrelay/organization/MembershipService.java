@@ -1,0 +1,13 @@
+package com.proofrelay.organization;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
+@Service
+public class MembershipService {
+ private final JdbcTemplate jdbc;
+ public MembershipService(JdbcTemplate jdbc){this.jdbc=jdbc;}
+ public String requireRole(UUID organization,String email){
+ return jdbc.query("select m.role from membership m join account a on a.id=m.account_id where m.organization_id=? and a.email=? and a.enabled",(rs,n)->rs.getString(1),organization,email).stream().findFirst().orElseThrow(()->new AccessDeniedException("Membership required"));
+ }
+}
