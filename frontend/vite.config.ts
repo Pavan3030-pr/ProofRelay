@@ -1,2 +1,4 @@
 import {defineConfig} from 'vite';
-export default defineConfig({server:{proxy:{'/api':'http://localhost:8080','/login':'http://localhost:8080','/logout':'http://localhost:8080'}}});
+const backend='http://localhost:8080';
+const authProxy={target:backend,autoRewrite:true};
+export default defineConfig({server:{proxy:{'/api':backend,'/login':authProxy,'/logout':authProxy}}});
