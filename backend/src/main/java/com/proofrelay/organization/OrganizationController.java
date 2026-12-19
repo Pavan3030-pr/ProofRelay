@@ -12,4 +12,8 @@ public class OrganizationController {
  public Map<String,String> membership(@PathVariable UUID id,Principal principal){
  return Map.of("organizationId",id.toString(),"role",memberships.requireRole(id,principal.getName()));
  }
+ @GetMapping
+ public java.util.List<MembershipService.OrganizationSummary> organizations(Principal principal){return memberships.organizations(principal.getName());}
+ @GetMapping("/{id}/members")
+ public java.util.List<MembershipService.MemberSummary> members(@PathVariable UUID id,Principal principal){return memberships.members(id,principal.getName());}
 }
