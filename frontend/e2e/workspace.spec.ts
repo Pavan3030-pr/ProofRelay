@@ -69,3 +69,22 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await page.screenshot({path:info.outputPath('handover-register.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
 });
+
+for(const width of [390,768])test('authenticated workspace responsive '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto('http://localhost:5173');
+ await page.getByRole('link',{name:'Sign in to workspace'}).click();
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Browser test organization'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('directory-'+width+'.png'),fullPage:true});
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Prepare handover'}).click();
+ await expect(page.getByRole('heading',{name:'Prepare a handover'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('prepare-'+width+'.png'),fullPage:true});
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+});
