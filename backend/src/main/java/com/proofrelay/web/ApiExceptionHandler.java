@@ -23,4 +23,8 @@ public class ApiExceptionHandler {
     ProblemDetail invalidArgument(IllegalArgumentException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The supplied values are invalid.");
     }
+    @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+    ProblemDetail conflict(Exception exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The requested record already exists.");
+    }
 }
