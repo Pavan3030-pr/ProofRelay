@@ -65,4 +65,15 @@ class IdentityIntegrationTest {
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/not-a-uuid/membership").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value(400));
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+UUID.randomUUID()+"/members").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
  }
+ @Autowired com.proofrelay.organization.MemberAdministration administration;
+ @Test void memberLifecycle(){
+ String admin=UUID.randomUUID()+"@example.test",member=UUID.randomUUID()+"@example.test",password="integration-password-123";
+ UUID org=provisioner.createOrganization("Member test",admin,password);
+ UUID account=administration.createMember(org,admin,member,password,"TECHNICIAN");
+ assertEquals("TECHNICIAN",memberships.requireRole(org,member));
+ assertThrows(AccessDeniedException.class,()->administration.createMember(org,member,UUID.randomUUID()+"@example.test",password,"TECHNICIAN"));
+ assertThrows(AccessDeniedException.class,()->administration.removeMember(UUID.randomUUID(),admin,account));
+ administration.removeMember(org,admin,account);
+ assertThrows(AccessDeniedException.class,()->memberships.requireRole(org,member));
+ }
 }
