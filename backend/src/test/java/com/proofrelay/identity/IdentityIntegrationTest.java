@@ -76,4 +76,18 @@ class IdentityIntegrationTest {
  administration.removeMember(org,admin,account);
  assertThrows(AccessDeniedException.class,()->memberships.requireRole(org,member));
  }
+ @Test void memberHttpLifecycle() throws Exception {
+ String email=UUID.randomUUID()+"@example.test",password="integration-password-123";
+ UUID tenant=provisioner.createOrganization("Write test",email,password);
+ String auth="Basic "+java.util.Base64.getEncoder().encodeToString((email+":"+password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ String path="/api/organizations/"+tenant+"/members";
+ String body=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of("email",UUID.randomUUID()+"@example.test","password",password,"role","TECHNICIAN"));
+ var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andReturn();
+ var csrf=(org.springframework.security.web.csrf.CsrfToken)page.getRequest().getAttribute("_csrf");
+ var session=(org.springframework.mock.web.MockHttpSession)page.getRequest().getSession(false);
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization",auth).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+ var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).session(session).header("Authorization",auth).header(csrf.getHeaderName(),csrf.getToken()).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated()).andReturn();
+ String account=new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("accountId").asText();
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path+"/"+account).session(session).header("Authorization",auth).header(csrf.getHeaderName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+ }
 }
