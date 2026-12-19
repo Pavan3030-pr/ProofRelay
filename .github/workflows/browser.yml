@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -58,4 +58,6 @@ jobs:
         if: always()
         with:
           name: browser-test-results
-          path: frontend/test-results
+          path: |
+            frontend/test-results
+            frontend/playwright-report
