@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/organizations")
 public class OrganizationController {
  private final MembershipService memberships;
- public OrganizationController(MembershipService memberships){this.memberships=memberships;}
+ private final MemberAdministration administration;
+ public OrganizationController(MembershipService memberships,MemberAdministration administration){this.memberships=memberships;this.administration=administration;}
  @GetMapping("/{id}/membership")
  public Map<String,String> membership(@PathVariable UUID id,Principal principal){
  return Map.of("organizationId",id.toString(),"role",memberships.requireRole(id,principal.getName()));
@@ -16,4 +17,13 @@ public class OrganizationController {
  public java.util.List<MembershipService.OrganizationSummary> organizations(Principal principal){return memberships.organizations(principal.getName());}
  @GetMapping("/{id}/members")
  public java.util.List<MembershipService.MemberSummary> members(@PathVariable UUID id,Principal principal){return memberships.members(id,principal.getName());}
+ public record NewMember(String email,String password,String role){}
+ @PostMapping("/{id}/members")
+ @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+ public Map<String,UUID> create(@PathVariable UUID id,Principal principal,@RequestBody NewMember member){
+ return Map.of("accountId",administration.createMember(id,principal.getName(),member.email(),member.password(),member.role()));
+ }
+ @DeleteMapping("/{id}/members/{account}")
+ @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+ public void remove(@PathVariable UUID id,@PathVariable UUID account,Principal principal){administration.removeMember(id,principal.getName(),account);}
 }
