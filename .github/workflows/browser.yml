@@ -1,0 +1,61 @@
+name: Browser acceptance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: proofrelay
+          POSTGRES_USER: proofrelay
+          POSTGRES_PASSWORD: ci-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_PASSWORD: ci-test-only
+      SESSION_COOKIE_SECURE: 'false'
+      PROOFRELAY_BOOTSTRAP_ENABLED: 'true'
+      PROOFRELAY_BOOTSTRAP_ORGANIZATION: Browser test organization
+      PROOFRELAY_BOOTSTRAP_EMAIL: admin@example.test
+      PROOFRELAY_BOOTSTRAP_PASSWORD: ci-browser-password-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: mvn -B -f backend/pom.xml package -DskipTests
+      - run: |
+          java -jar backend/target/proofrelay-0.1.0-SNAPSHOT.jar > /tmp/proofrelay-backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/health; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/proofrelay-backend.log
+          exit 1
+      - working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: |
+          npm run dev -- --host localhost > /tmp/proofrelay-frontend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5173; then break; fi
+            sleep 2
+          done
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-test-results
+          path: frontend/test-results
