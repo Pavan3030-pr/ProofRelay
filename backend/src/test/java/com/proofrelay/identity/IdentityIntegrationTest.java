@@ -25,6 +25,8 @@ class IdentityIntegrationTest {
  String password="integration-password-123";
  UUID org=provisioner.createOrganization("Test organization",email,password);
  assertEquals("ADMIN",memberships.requireRole(org,email));
+ assertDoesNotThrow(()->memberships.requireAnyRole(org,email,"ADMIN"));
+ assertThrows(AccessDeniedException.class,()->memberships.requireAnyRole(org,email,"TECHNICIAN"));
  assertTrue(encoder.matches(password,users.loadUserByUsername(email).getPassword()));
  assertNotEquals(password,users.loadUserByUsername(email).getPassword());
  assertThrows(AccessDeniedException.class,()->memberships.requireRole(UUID.randomUUID(),email));
