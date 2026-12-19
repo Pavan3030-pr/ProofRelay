@@ -10,4 +10,8 @@ public class MembershipService {
  public String requireRole(UUID organization,String email){
  return jdbc.query("select m.role from membership m join account a on a.id=m.account_id where m.organization_id=? and a.email=? and a.enabled",(rs,n)->rs.getString(1),organization,email).stream().findFirst().orElseThrow(()->new AccessDeniedException("Membership required"));
  }
+ public void requireAnyRole(UUID organization,String email,String... allowed){
+ String role=requireRole(organization,email);
+ if(java.util.Arrays.stream(allowed).noneMatch(role::equals))throw new AccessDeniedException("Insufficient role");
+ }
 }
