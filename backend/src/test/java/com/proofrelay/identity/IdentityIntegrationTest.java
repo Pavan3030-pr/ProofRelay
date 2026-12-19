@@ -55,4 +55,14 @@ class IdentityIntegrationTest {
  @Test void rejectsWeakPassword(){
  assertThrows(IllegalArgumentException.class,()->provisioner.createOrganization("Test","test@example.test","short"));
  }
+ @Test void foundationApis() throws Exception {
+ String email=UUID.randomUUID()+"@example.test",password="integration-password-123";
+ UUID tenant=provisioner.createOrganization("API test",email,password);
+ String auth="Basic "+java.util.Base64.getEncoder().encodeToString((email+":"+password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ for(String path:java.util.List.of("/api/session","/api/organizations","/api/organizations/"+tenant+"/members","/v3/api-docs")){
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("X-Request-ID"));
+ }
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/not-a-uuid/membership").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value(400));
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+UUID.randomUUID()+"/members").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+ }
 }
