@@ -68,6 +68,13 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
  await page.screenshot({path:info.outputPath('handover-register.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+ for(const width of [390,768]){
+  await page.setViewportSize({width,height:844});
+  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('populated-register-'+width+'.png'),fullPage:true});
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+ }
 });
 
 for(const width of [390,768])test('authenticated workspace responsive '+width,async({page},info)=>{
