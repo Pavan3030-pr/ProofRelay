@@ -1,6 +1,6 @@
 export type Session = {email:string;csrfToken:string;csrfHeader:string};
-export type Organization = {organizationId:string;role:string};
-export type Member = {email:string;role:string};
+export type Organization = {organizationId:string;name:string;role:string};
+export type Member = {accountId:string;email:string;role:string};
 export class ApiError extends Error {
  constructor(public status:number,message:string){super(message);}
 }
@@ -16,3 +16,6 @@ export async function request<T>(path:string,init:RequestInit={}):Promise<T>{
 export const session=()=>request<Session>('/api/session');
 export const organizations=()=>request<Organization[]>('/api/organizations');
 export const members=(id:string)=>request<Member[]>('/api/organizations/'+encodeURIComponent(id)+'/members');
+
+export const createMember=(id:string,s:Session,data:{email:string;password:string;role:string})=>request<{accountId:string}>('/api/organizations/'+encodeURIComponent(id)+'/members',{method:'POST',headers:{'Content-Type':'application/json',[s.csrfHeader]:s.csrfToken},body:JSON.stringify(data)});
+export const removeMember=(id:string,account:string,s:Session)=>request<void>('/api/organizations/'+encodeURIComponent(id)+'/members/'+encodeURIComponent(account),{method:'DELETE',headers:{[s.csrfHeader]:s.csrfToken}});
