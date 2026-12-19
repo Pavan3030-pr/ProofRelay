@@ -95,3 +95,16 @@ for(const width of [390,768])test('authenticated workspace responsive '+width,as
  await page.screenshot({path:info.outputPath('prepare-'+width+'.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
 });
+
+for(const width of [390,768,1440])test('commercial landing navigation '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto('http://localhost:5173');
+ await expect(page.getByRole('heading',{name:/Responsibility,\s*accounted for/})).toBeVisible();
+ await expect(page.getByText('Illustrative record / 024')).toBeVisible();
+ await expect(page.getByText('Organization access and persistent handover drafts.',{exact:false})).toBeVisible();
+ await page.locator('.precision-actions').getByRole('link',{name:'How it works'}).click();
+ await expect(page).toHaveURL(/#handover-standard$/);
+ await expect(page.getByRole('heading',{name:'One record. Three decisions.'})).toBeVisible();
+ await page.locator('.public-navigation').getByRole('link',{name:'Sign in',exact:true}).click();
+ await expect(page.getByLabel('Work email')).toBeVisible();
+});
