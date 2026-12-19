@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {test,expect} from '@playwright/test';
 test('administrator workspace lifecycle',async({page})=>{
  await page.goto('http://localhost:5173');
@@ -23,4 +24,14 @@ test('mobile landing has no horizontal overflow',async({page})=>{
  await page.goto('http://localhost:5173');
  await expect(page.getByRole('link',{name:'Sign in to workspace'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+for(const width of [390,768,1440])test('landing accessibility and layout '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto('http://localhost:5173');
+ await expect(page.getByRole('link',{name:'Sign in to workspace'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('landing-'+width+'.png'),fullPage:true});
+ const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(result.violations).toEqual([]);
 });
