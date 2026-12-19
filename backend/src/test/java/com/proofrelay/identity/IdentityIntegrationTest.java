@@ -45,11 +45,11 @@ class IdentityIntegrationTest {
  UUID tenant=provisioner.createOrganization("Browser test",email,password);
  var login=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").param("username",email).param("password",password);
  mvc.perform(login).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
- var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andReturn();
+ var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("Sign in to your workspace"))).andReturn();
  var csrf=(org.springframework.security.web.csrf.CsrfToken)page.getRequest().getAttribute("_csrf");
  var session=(org.springframework.mock.web.MockHttpSession)page.getRequest().getSession(false);
  assertNotNull(csrf);assertNotNull(session);
- var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").session(session).param("username",email).param("password",password).param(csrf.getParameterName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is3xxRedirection()).andReturn();
+ var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").session(session).param("username",email).param("password",password).param(csrf.getParameterName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is3xxRedirection()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/")).andReturn();
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+tenant+"/membership").session((org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
  }
  @Test void rejectsWeakPassword(){
@@ -59,6 +59,8 @@ class IdentityIntegrationTest {
  String email=UUID.randomUUID()+"@example.test",password="integration-password-123";
  UUID tenant=provisioner.createOrganization("API test",email,password);
  String auth="Basic "+java.util.Base64.getEncoder().encodeToString((email+":"+password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].name").value("API test"));
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+tenant+"/members").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].accountId").exists());
  for(String path:java.util.List.of("/api/session","/api/organizations","/api/organizations/"+tenant+"/members","/v3/api-docs")){
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("X-Request-ID"));
  }
