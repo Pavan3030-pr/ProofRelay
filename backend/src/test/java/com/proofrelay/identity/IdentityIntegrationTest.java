@@ -40,6 +40,18 @@ class IdentityIntegrationTest {
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+tenant+"/membership").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.role").value("ADMIN"));
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+UUID.randomUUID()+"/membership").header("Authorization",auth)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
  }
+ @Test void browserSession() throws Exception {
+ String email=UUID.randomUUID()+"@example.test",password="integration-password-123";
+ UUID tenant=provisioner.createOrganization("Browser test",email,password);
+ var login=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").param("username",email).param("password",password);
+ mvc.perform(login).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+ var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andReturn();
+ var csrf=(org.springframework.security.web.csrf.CsrfToken)page.getRequest().getAttribute("_csrf");
+ var session=(org.springframework.mock.web.MockHttpSession)page.getRequest().getSession(false);
+ assertNotNull(csrf);assertNotNull(session);
+ var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").session(session).param("username",email).param("password",password).param(csrf.getParameterName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is3xxRedirection()).andReturn();
+ mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+tenant+"/membership").session((org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+ }
  @Test void rejectsWeakPassword(){
  assertThrows(IllegalArgumentException.class,()->provisioner.createOrganization("Test","test@example.test","short"));
  }
