@@ -38,3 +38,34 @@ for(const width of [390,768,1440])test('landing accessibility and layout '+width
  const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  expect(result.violations).toEqual([]);
 });
+
+test('handover preparation persists and is searchable',async({page},info)=>{
+ await page.goto('http://localhost:5173');
+ await page.getByRole('link',{name:'Sign in to workspace'}).click();
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ const email='receiver-'+Date.now()+'@example.test';
+ await page.getByLabel('Email',{exact:true}).fill(email);
+ await page.getByLabel('Initial password').fill('ci-member-password-123');
+ await page.getByRole('button',{name:'Add member'}).click();
+ await expect(page.getByRole('row').filter({hasText:email})).toBeVisible();
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Prepare handover'}).click();
+ const title='Pump inspection '+Date.now();
+ await page.getByLabel('Handover title').fill(title);
+ await page.getByLabel('Proposed receiver email').fill(email);
+ await page.getByLabel('Requirement 1',{exact:true}).fill('Inspection report');
+ await page.getByRole('button',{name:'Review draft'}).click();
+ await expect(page.getByRole('heading',{name:title})).toBeVisible();
+ await page.screenshot({path:info.outputPath('draft-review.png'),fullPage:true});
+ await page.getByRole('button',{name:'Save handover draft'}).click();
+ await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await page.getByLabel('Search handovers').fill(title);
+ await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
+ await page.screenshot({path:info.outputPath('handover-register.png'),fullPage:true});
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+});
