@@ -4,14 +4,28 @@ export type Member = {accountId:string;email:string;role:string};
 export class ApiError extends Error {
  constructor(public status:number,message:string){super(message);}
 }
+// Bound request time; cancellation and uncertain mutation outcomes are never automatically retried.
 export async function request<T>(path:string,init:RequestInit={}):Promise<T>{
- const response=await fetch(path,{...init,credentials:'same-origin',headers:{Accept:'application/json',...init.headers}});
- if(!response.ok){
- const problem=await response.json().catch(()=>null);
- throw new ApiError(response.status,problem?.detail ?? (response.status===401?'Please sign in to continue.':'Request could not be completed.'));
+ const controller=new AbortController();
+ const abort=()=>controller.abort(init.signal?.reason);
+ if(init.signal?.aborted)abort();
+ else init.signal?.addEventListener('abort',abort,{once:true});
+ const timeout=setTimeout(()=>controller.abort(),30000);
+ try{
+  const response=await fetch(path,{...init,signal:controller.signal,credentials:'same-origin',headers:{Accept:'application/json',...init.headers}});
+  if(!response.ok){
+   const problem=await response.json().catch(()=>null);
+   throw new ApiError(response.status,problem?.detail ?? (response.status===401?'Please sign in to continue.':'Request could not be completed.'));
+  }
+  if(response.status===204)return undefined as T;
+  return await response.json() as T;
+ }catch(e){
+  if(e instanceof ApiError)throw e;
+  if(init.signal?.aborted)throw e;
+  throw new ApiError(0,controller.signal.aborted?'Request timed out. Refresh before retrying a change.':'Connection interrupted. Refresh before retrying a change.');
+ }finally{
+  clearTimeout(timeout);init.signal?.removeEventListener('abort',abort);
  }
- if(response.status===204)return undefined as T;
- return response.json() as Promise<T>;
 }
 export const session=()=>request<Session>('/api/session');
 export const organizations=()=>request<Organization[]>('/api/organizations');

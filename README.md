@@ -6,7 +6,7 @@ A completed task is not the same as an accepted handover. ProofRelay keeps respo
 
 **Live application:** [proofrelay.onrender.com](https://proofrelay.onrender.com) · [Health endpoint](https://proofrelay.onrender.com/api/health)
 
-The live workspace is access-controlled. Judges can review the public landing page and use a dedicated account supplied by the entrant. Render free hosting sleeps after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
+The live workspace is access-controlled. Judges can try the [interactive public preview](https://proofrelay.onrender.com/#product-preview) using synthetic sample data without logging in. For the persisted workflow, use an entrant-provided account. Render free hosting sleeps after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
 
 ## Product workflow
 
@@ -17,7 +17,7 @@ The live workspace is access-controlled. Judges can review the public landing pa
 5. The receiver accepts responsibility or returns the record with a specific correction reason. Returning invalidates current proof but preserves revision history; the sender must attach fresh evidence before offering again.
 6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions. Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
 
-The landing illustration is explicitly illustrative, while the signed-in register and evidence workflow are backed by real persisted data.
+The public landing illustration and guided preview are explicitly synthetic; the signed-in register and evidence workflow use real persisted data. The preview does not create accounts, send files, or write production data.
 
 ## Product screenshots
 
@@ -103,4 +103,4 @@ Browser tests expect the dedicated synthetic test organization and accounts conf
 
 ## Scope and honest limitations
 
-This is a focused operational MVP, not an enterprise SLA service. No external notifications, public signup, mobile app, multi-region HA, external malware scanning or compliance certification. Evidence files are restricted by filename and size, stored as opaque bytes, and served only as authenticated downloads. SHA-256 confirms byte integrity, not factual correctness; receivers must review evidence. The history is append-only through app APIs, not a cryptographically tamper-proof ledger against database administrators. Each file is limited to 1 MiB, 60 revisions per handover, and 100 MiB total evidence per organization. The register returns its latest 100 authorized records. Free hosts can cold-start and may have quotas; review before real production usage.
+This is a focused operational MVP, not an enterprise SLA service. No external notifications, public signup, mobile app, multi-region HA, external malware scanning or compliance certification. Evidence files are restricted by filename and size, stored as opaque bytes, and served only as authenticated downloads. SHA-256 confirms byte integrity, not factual correctness; receivers must review evidence. The history is append-only through app APIs, not a cryptographically tamper-proof ledger against database administrators. Each file is limited to 1 MiB, 60 revisions per handover, and 100 MiB total evidence per organization. The authenticated register searches and pages the full authorized record set; the original list endpoint remains capped at 100 for compatibility. Free hosts can cold-start and may have quotas; review before real production usage.

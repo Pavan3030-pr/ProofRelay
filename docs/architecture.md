@@ -34,7 +34,7 @@ Owner = receiver only in ACCEPTED; otherwise sender. Domain mutations enforce ro
 
 ## Data
 
-V1 defines organizations, accounts and memberships. V2 defines records and requirements. V3 adds ordered requirements, record revision/updated time, cancellation, immutable evidence bytes and application-append-only event history. Existing draft rows receive a historical creation event. Evidence records retain their parent requirement and upload actor; the requirement points to a current revision. Return resets the current pointer without deleting old evidence.
+V1 defines organizations, accounts and memberships. V2 defines records and requirements. V3 adds ordered requirements, record revision/updated time, cancellation, immutable evidence bytes and application-append-only event history. Existing draft rows receive a historical creation event. Evidence records retain their parent requirement and upload actor; the requirement points to a current revision. Return resets the current pointer without deleting old evidence. V4 adds a tenant/update-time register index. The paged register derives role-scoped queue totals and evidence completeness directly from PostgreSQL; a repeatable-read transaction keeps the count and page consistent.
 
 ## Security
 
@@ -46,3 +46,5 @@ Tenant membership checked for all operations, and record access limited to parti
 - PostgreSQL bytea for small capped evidence rather than a second paid storage service.
 - No AI dependency: deterministic rules for responsibility transfer.
 - Free demo hosting is not production capacity: cold starts, storage and compute limits, per-instance session/rate limiting, malware scanning and backups require review before customer production usage.
+
+The unauthenticated guided preview is a client-only synthetic exercise. Its state is held in memory, no personal input is collected, no live mutation is sent, and its receipt is marked as a sample. The authenticated workflow remains the authoritative Java/PostgreSQL implementation.

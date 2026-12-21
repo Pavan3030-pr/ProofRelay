@@ -99,6 +99,31 @@ class HandoverWorkflowIntegrationTest {
     @Test void rejectsDuplicateEvidenceRequirements(){
         assertThrows(IllegalArgumentException.class,()->drafts.create(org,sender,"Duplicate proof",receiver,List.of("Inspection report"," inspection REPORT ")));
     }
+    @Test void registerPagesAllRecordsAndPreservesTenantAndParticipantScope(){
+        for(int i=0;i<105;i++)drafts.create(org,sender,"Paging fixture "+i,receiver,List.of("Inspection report"));
+        var first=drafts.register(org,sender,"all","ALL","",0,25);
+        assertEquals(106,first.totalMatches());assertEquals(106,first.counts().all());
+        assertEquals(106,first.counts().action());assertEquals(0,first.counts().waiting());
+        var ids=new HashSet<UUID>();
+        for(int page=0;page<5;page++){
+            var result=drafts.register(org,sender,"all","ALL","",page,25);
+            result.records().forEach(r->assertTrue(ids.add(r.id())));
+        }
+        assertEquals(106,ids.size());assertTrue(ids.contains(id));
+        var search=drafts.register(org,sender,"action","DRAFT","pUmP inspection",0,25);
+        assertEquals(1,search.totalMatches());assertEquals(id,search.records().getFirst().id());
+        assertEquals(106,search.counts().all());
+        assertEquals(0,drafts.register(org,sender,"all","ALL","%",0,25).totalMatches());
+        assertEquals(4,drafts.register(org,sender,"all","ALL","",999,25).page());
+        var reviewer=drafts.register(org,receiver,"waiting","ALL","",0,25);
+        assertEquals(106,reviewer.totalMatches());assertEquals(106,reviewer.counts().waiting());
+        assertEquals(0,drafts.register(org,outsider,"all","ALL","",0,25).counts().all());
+        assertThrows(AccessDeniedException.class,()->drafts.register(UUID.randomUUID(),sender,"all","ALL","",0,25));
+        assertThrows(IllegalArgumentException.class,()->drafts.register(org,sender,"bad","ALL","",0,25));
+        assertThrows(IllegalArgumentException.class,()->drafts.register(org,sender,"all","ALL","",0,51));
+        attach(0,"ready");workflow.act(org,id,sender,1,"offer",null);
+        assertEquals(1,drafts.register(org,receiver,"action","OFFERED","",0,25).totalMatches());
+    }
     @Test void validatesFileAndPreventsStrandedTransfers(){
         status(409,()->members.removeMember(org,sender,receiverId));
         status(400,()->workflow.attach(org,id,requirement,sender,0,"report.txt",new byte[0]));

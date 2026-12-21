@@ -1,20 +1,46 @@
+import {useEffect,useState} from 'react';
 import {HandoverDetail} from './HandoverDetail';
 import {HandoverDraft} from './HandoverDraft';
-import {useEffect,useState} from 'react';
-import {request,type Session} from './api';
-type RecordSummary={id:string;title:string;sender:string;receiver:string;status:string;owner:string;createdAt:string;required:number;attached:number};
+import {ApiError,request,type Session} from './api';
+
+type Queue='all'|'action'|'waiting'|'closed';
+type RecordSummary={id:string;title:string;sender:string;receiver:string;status:string;owner:string;updatedAt:string;required:number;attached:number;queue:Exclude<Queue,'all'>};
+type RegisterPage={records:RecordSummary[];counts:Record<Queue,number>;totalMatches:number;page:number;size:number};
 const labels:Record<string,string>={DRAFT:'Draft',OFFERED:'Awaiting acceptance',ACCEPTED:'Accepted',RETURNED:'Returned for correction',CANCELLED:'Cancelled'};
+const queues:{key:Queue;label:string}[]=[{key:'all',label:'All handovers'},{key:'action',label:'Needs your action'},{key:'waiting',label:'Waiting on others'},{key:'closed',label:'Closed'}];
+
 export function HandoverWorkspace({organization,user}:{organization:string;user:Session}){
  const [draft,setDraft]=useState(false),[selectedRecord,setSelectedRecord]=useState<string|null>(null);
- const [records,setRecords]=useState<RecordSummary[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[filter,setFilter]=useState('ALL'),[search,setSearch]=useState(''),[retry,setRetry]=useState(0),[queue,setQueue]=useState<'all'|'action'|'waiting'|'closed'>('all');
- useEffect(()=>{let live=true;setLoading(true);setError(false);setRecords([]);request<RecordSummary[]>('/api/organizations/'+encodeURIComponent(organization)+'/handovers').then(data=>{if(live)setRecords(data)}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[organization,retry]);
- const needsAction=(r:RecordSummary)=>(r.sender===user.email&&['DRAFT','RETURNED'].includes(r.status))||(r.receiver===user.email&&r.status==='OFFERED');
- const closed=(r:RecordSummary)=>['ACCEPTED','CANCELLED'].includes(r.status);
- const waiting=(r:RecordSummary)=>!closed(r)&&!needsAction(r);
- const queues=[{key:'all' as const,label:'Recent handovers',count:records.length},{key:'action' as const,label:'Needs your action',count:records.filter(needsAction).length},{key:'waiting' as const,label:'Waiting on others',count:records.filter(waiting).length},{key:'closed' as const,label:'Closed',count:records.filter(closed).length}];
- const visible=records.filter(r=>(queue==='all'||(queue==='action'&&needsAction(r))||(queue==='waiting'&&waiting(r))||(queue==='closed'&&closed(r)))&&(filter==='ALL'||r.status===filter)&&[r.title,r.sender,r.receiver,r.owner].some(s=>s.toLowerCase().includes(search.trim().toLowerCase())));
- const reset=()=>{setSearch('');setFilter('ALL');setQueue('all')};
- return <section className="handover-content"><p className="breadcrumb">Workspace / Operations</p><div className="handover-heading"><div><p className="eyebrow">Responsibility register</p><h1>Handovers</h1><p>Track evidence readiness and who owns each transfer.</p></div>{!draft&&!selectedRecord&&<button className="primary" onClick={()=>setDraft(true)}>Prepare handover</button>}</div>
- {selectedRecord?<HandoverDetail key={selectedRecord} organization={organization} id={selectedRecord} user={user} onClose={()=>{setSelectedRecord(null);setRetry(n=>n+1)}}/>:draft?<HandoverDraft organization={organization} user={user} onClose={()=>setDraft(false)} onSaved={()=>{setDraft(false);reset();setRetry(n=>n+1)}}/>:<>{!loading&&!error&&<div className="queue-overview" role="group" aria-label="Filter recent handovers">{queues.map(q=><button key={q.key} className="queue-item" aria-pressed={queue===q.key} onClick={()=>{setQueue(q.key);setFilter('ALL')}}><span>{q.label}</span><strong>{q.count}</strong></button>)}</div>}<div className="register-toolbar"><label>Search handovers<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Title or participant"/></label><label>Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All statuses</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className="register-refresh" type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>Refresh register</button></div>
- {loading?<p role="status">Loading handover register…</p>:error?<div className="register-empty" role="alert"><h2>Register unavailable</h2><p>We could not retrieve the organization's handovers.</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:visible.length===0?<div className="register-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M16 15h16M16 22h16M16 29h10" stroke="currentColor" strokeWidth="1.5"/></svg><h2>{records.length?'No matching handovers':'No handovers yet'}</h2><p>{records.length?'Adjust the queue, search or status filter.':'Prepare your first handover to define responsibility and evidence requirements.'}</p>{records.length>0&&<button onClick={reset}>Clear filters</button>}</div>:<><p className="register-count" role="status">{visible.length} of {records.length} recent records · newest 100 maximum</p><div className="register-table" tabIndex={0} role="region" aria-label="Handover records"><table role="table"><thead role="rowgroup"><tr><th>Handover</th><th>Status</th><th>Evidence</th><th>Current owner</th></tr></thead><tbody role="rowgroup">{visible.map(r=><tr role="row" key={r.id}><td role="cell"><button className="record-link" onClick={()=>setSelectedRecord(r.id)}>{r.title}</button><small>{r.sender} → {r.receiver}</small>{needsAction(r)&&<span className="action-indicator">{r.status==='OFFERED'?'Review evidence':r.status==='RETURNED'?'Correct evidence':'Prepare evidence'}</span>}</td><td role="cell" data-label="Status"><span className={'handover-status status-'+r.status.toLowerCase()}>{labels[r.status]??r.status}</span></td><td role="cell" data-label="Evidence"><span>{r.attached} / {r.required} attached</span><progress aria-label={'Evidence for '+r.title} max={Math.max(1,r.required)} value={r.attached}/></td><td role="cell" data-label="Current owner">{r.owner}</td></tr>)}</tbody></table></div></>}</>}</section>
+ const [result,setResult]=useState<RegisterPage|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('ALL'),[search,setSearch]=useState(''),[retry,setRetry]=useState(0),[queue,setQueue]=useState<Queue>('all'),[page,setPage]=useState(0);
+ const [expired,setExpired]=useState(false);
+ const base='/api/organizations/'+encodeURIComponent(organization)+'/handovers/register';
+ useEffect(()=>{
+  const abort=new AbortController();
+  setLoading(true);setError('');setExpired(false);
+  const timer=window.setTimeout(()=>{
+   const query=new URLSearchParams({queue,status:filter,search,page:String(page),size:'25'});
+   request<RegisterPage>(base+'?'+query,{signal:abort.signal}).then(data=>{if(!abort.signal.aborted)setResult(data)}).catch(e=>{
+    if(!abort.signal.aborted){setError(e instanceof ApiError?e.message:'We could not retrieve the organization’s handovers.');setExpired(e instanceof ApiError&&e.status===401);}
+   }).finally(()=>{if(!abort.signal.aborted)setLoading(false)});
+  },180);
+  return()=>{window.clearTimeout(timer);abort.abort()};
+ },[base,queue,filter,search,page,retry]);
+ const reset=()=>{setSearch('');setFilter('ALL');setQueue('all');setPage(0)};
+ const records=result?.records??[];
+ const pages=Math.max(1,Math.ceil((result?.totalMatches??0)/(result?.size??25)));
+ return <section className="handover-content">
+  <p className="breadcrumb">Workspace / Operations</p>
+  <div className="handover-heading"><div><p className="eyebrow">Responsibility register</p><h1>Handovers</h1><p>Track evidence readiness and who owns each transfer.</p></div>{!draft&&!selectedRecord&&<button className="primary" onClick={()=>setDraft(true)}>Prepare handover</button>}</div>
+  {selectedRecord?<HandoverDetail key={selectedRecord} organization={organization} id={selectedRecord} user={user} onClose={()=>{setSelectedRecord(null);setRetry(n=>n+1)}}/>:draft?<HandoverDraft organization={organization} user={user} onClose={()=>setDraft(false)} onSaved={()=>{setDraft(false);reset();setRetry(n=>n+1)}}/>:<>
+   {result&&!error&&<div className="queue-overview" role="group" aria-label="Filter organization handovers">{queues.map(q=><button key={q.key} className="queue-item" aria-pressed={queue===q.key} onClick={()=>{setQueue(q.key);setFilter('ALL');setPage(0)}}><span>{q.label}</span><strong>{result.counts[q.key]}</strong></button>)}</div>}
+   <div className="register-toolbar"><label>Search handovers<input type="search" maxLength={160} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Title or participant"/></label><label>Status<select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}><option value="ALL">All statuses</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className="register-refresh" type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>Refresh register</button></div>
+   {loading?<p role="status">Loading handover register…</p>:error?<div className="register-empty" role="alert"><h2>{expired?'Session expired':'Register unavailable'}</h2><p>{error}</p>{expired?<a className="primary" href="/login">Sign in again</a>:<button onClick={()=>setRetry(n=>n+1)}>Retry</button>}</div>:result&&records.length===0?<div className="register-empty"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M16 15h16M16 22h16M16 29h10" stroke="currentColor" strokeWidth="1.5"/></svg><h2>{result.counts.all?'No matching handovers':'No handovers yet'}</h2><p>{result.counts.all?'Adjust the queue, search or status filter.':'Prepare your first handover to define responsibility and evidence requirements.'}</p>{result.counts.all>0&&<button onClick={reset}>Clear filters</button>}</div>:result&&<>
+    <p className="register-count" role="status">Showing {result.page*result.size+1}–{result.page*result.size+records.length} of {result.totalMatches} matching records · most recently updated first</p>
+    <div className="register-table" tabIndex={0} role="region" aria-label="Handover records"><table role="table"><thead role="rowgroup"><tr><th>Handover</th><th>Status</th><th>Evidence</th><th>Current owner</th></tr></thead><tbody role="rowgroup">
+     {records.map(r=><tr role="row" key={r.id}><td role="cell"><button className="record-link" onClick={()=>setSelectedRecord(r.id)}>{r.title}</button><small>{r.sender} → {r.receiver}</small><small>Updated {new Date(r.updatedAt).toLocaleDateString()}</small>{r.queue==='action'&&<span className="action-indicator">{r.status==='OFFERED'?'Review evidence':r.status==='RETURNED'?'Correct evidence':'Prepare evidence'}</span>}</td><td role="cell" data-label="Status"><span className={'handover-status status-'+r.status.toLowerCase()}>{labels[r.status]??r.status}</span></td><td role="cell" data-label="Evidence"><span>{r.attached} / {r.required} attached</span><progress aria-label={'Evidence for '+r.title} max={Math.max(1,r.required)} value={r.attached}/></td><td role="cell" data-label="Current owner">{r.owner}</td></tr>)}
+    </tbody></table></div>
+    {pages>1&&<nav className="register-pagination" aria-label="Handover pagination"><span>Page {result.page+1} of {pages}</span><div><button disabled={result.page===0} onClick={()=>setPage(result.page-1)}>Previous</button><button disabled={result.page+1>=pages} onClick={()=>setPage(result.page+1)}>Next</button></div></nav>}
+   </>}
+  </>}
+ </section>
 }

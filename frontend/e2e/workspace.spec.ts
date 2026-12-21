@@ -206,3 +206,79 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
    await expect(page.locator('.ownership-strip').getByText(email,{exact:true})).toBeVisible();
  }finally{await reviewerContext.close()}
 });
+
+
+test('public preview exercises correction and acceptance without server writes',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});
+ const writes:string[]=[];
+ page.on('request',req=>{if(['POST','PUT','DELETE','PATCH'].includes(req.method()))writes.push(req.url())});
+ await page.goto('http://localhost:5173');
+ await page.getByRole('link',{name:'Try interactive preview'}).click();
+ await expect(page).toHaveURL(/#product-preview$/);
+ const preview=page.getByRole('region',{name:'Try a maintenance handover.'});
+ await expect(preview.getByText('Synthetic data only.',{exact:false})).toBeVisible();
+ await expect(preview.getByRole('button',{name:'Offer sample for acceptance'})).toBeDisabled();
+ const attach=async()=>{
+  await preview.getByRole('button',{name:'Attach sample report'}).click();
+  await preview.getByRole('button',{name:'Attach sample checklist'}).click();
+  await preview.getByRole('button',{name:'Offer sample for acceptance'}).click();
+ };
+ await attach();
+ await expect(preview.getByText('Awaiting acceptance',{exact:true})).toBeVisible();
+ await preview.getByRole('button',{name:'Request correction'}).click();
+ await expect(preview.getByText('Returned for correction',{exact:true}).first()).toBeVisible();
+ await expect(preview.getByText('0 of 2 attached')).toBeVisible();
+ await attach();
+ await preview.getByRole('button',{name:'Accept sample responsibility'}).click();
+ await expect(preview.getByText('Accepted',{exact:true})).toBeVisible();
+ await expect(preview.locator('.preview-owner-note')).toContainText('Site operations');
+ const pending=page.waitForEvent('download');
+ await preview.getByRole('button',{name:'Download sample receipt'}).click();
+ const receipt=await pending;
+ expect(receipt.suggestedFilename()).toBe('proofrelay-sample-acceptance-receipt.txt');
+ const contents=await readFile((await receipt.path())!,'utf8');
+ expect(contents).toContain('SYNTHETIC PUBLIC PREVIEW');
+ expect(contents).toContain('Returned for correction');
+ expect(contents).toContain('Current owner: Site operations');
+ expect(writes).toEqual([]);
+ for(const width of [390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await preview.screenshot({path:info.outputPath('public-preview-'+width+'.png')});
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+ }
+ await preview.getByRole('button',{name:'Reset preview'}).click();
+ await expect(preview.getByRole('button',{name:'Offer sample for acceptance'})).toBeDisabled();
+ await expect(preview.getByText('Draft',{exact:true})).toBeVisible();
+});
+
+test('real register searches all pages and maintains queue counts',async({page},info)=>{
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ const session=await (await page.request.get('http://localhost:5173/api/session')).json();
+ const org=(await (await page.request.get('http://localhost:5173/api/organizations')).json())[0].organizationId;
+ const base='http://localhost:5173/api/organizations/'+org;
+ const email='paging-'+Date.now()+'@example.test';
+ const headers={[session.csrfHeader]:session.csrfToken};
+ const member=await page.request.post(base+'/members',{headers,data:{email,password:'ci-paging-password-123',role:'TECHNICIAN'}});
+ expect(member.status()).toBe(201);
+ const prefix='Paging scenario '+Date.now();
+ for(let i=0;i<27;i++){
+  const response=await page.request.post(base+'/handovers',{headers,data:{title:prefix+' / '+i,receiver:email,requirements:['Inspection report']}});
+  expect(response.status()).toBe(201);
+ }
+ await page.getByRole('button',{name:/Needs your action/}).click();
+ await page.getByLabel('Search handovers').fill(prefix);
+ await expect(page.getByText('Showing 1–25 of 27 matching records',{exact:false})).toBeVisible();
+ await expect(page.getByRole('row').filter({hasText:prefix})).toHaveCount(25);
+ await page.getByRole('button',{name:'Next',exact:true}).click();
+ await expect(page.getByText('Showing 26–27 of 27 matching records',{exact:false})).toBeVisible();
+ await expect(page.getByRole('row').filter({hasText:prefix})).toHaveCount(2);
+ await page.screenshot({path:info.outputPath('register-page-2.png'),fullPage:true});
+ await page.getByLabel('Search handovers').fill(prefix+' / 0');
+ await expect(page.getByText('Showing 1–1 of 1 matching records',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:prefix+' / 0',exact:true})).toBeVisible();
+});

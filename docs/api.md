@@ -12,7 +12,8 @@ All routes except GET /api/health require authentication. Browser sessions use S
 | GET | /api/organizations/{org}/participants | Tenant member (eligible receiver emails) |
 | POST | /api/organizations/{org}/members | Tenant admin, CSRF |
 | DELETE | /api/organizations/{org}/members/{account} | Tenant admin, CSRF; block active handovers |
-| GET | /api/organizations/{org}/handovers | Own incoming/outgoing; admin sees tenant register |
+| GET | /api/organizations/{org}/handovers | Compatibility list, latest 100 authorized records |
+| GET | /api/organizations/{org}/handovers/register | Tenant-scoped search, queue totals and paginated records |
 | POST | /api/organizations/{org}/handovers | Tenant member, CSRF |
 | GET | /api/organizations/{org}/handovers/{id} | Sender, receiver, tenant admin |
 | POST | /api/organizations/{org}/handovers/{id}/requirements/{requirement}/evidence | Sender; DRAFT or RETURNED; CSRF |
@@ -33,3 +34,5 @@ Errors: 400 invalid values, 401 unauthenticated, 403 forbidden, 404 record not v
 Authenticated OpenAPI endpoints: /v3/api-docs and /swagger-ui/index.html. Production must use HTTPS.
 
 The receipt reports the accepted owner, acceptance actor and time, evidence identifiers and SHA-256 digests, and recorded decisions in chronological order. It is an application audit record, not a cryptographically signed certificate.
+
+Register query parameters: `queue=all|action|waiting|closed`, `status=ALL|DRAFT|OFFERED|RETURNED|ACCEPTED|CANCELLED`, literal case-insensitive `search` (max 160 characters), zero-based `page`, and `size` (1–50; default 25). The response contains `records`, `counts` for the entire authorized scope, `totalMatches`, `page`, and `size`. Results are sorted by latest update and record ID, and counts and page are read in one repeatable-read transaction.

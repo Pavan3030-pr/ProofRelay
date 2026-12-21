@@ -22,6 +22,13 @@ public class HandoverController {
     @GetMapping public List<HandoverQueryService.Summary> list(@PathVariable("organization") UUID organization,Principal principal){
         return service.list(organization,principal.getName());
     }
+    @GetMapping("/register")
+    public HandoverQueryService.RegisterPage register(@PathVariable("organization") UUID org,Principal principal,
+            @RequestParam(defaultValue="all") String queue,@RequestParam(defaultValue="ALL") String status,
+            @RequestParam(defaultValue="") String search,@RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="25") int size){
+        return service.register(org,principal.getName(),queue,status,search,page,size);
+    }
     @GetMapping("/{id}")
     public HandoverWorkflowService.Detail detail(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal){
         return workflow.detail(org,id,principal.getName());
