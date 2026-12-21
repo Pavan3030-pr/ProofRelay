@@ -4,12 +4,14 @@ import java.util.*;
 import java.time.OffsetDateTime;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 @Service
 public class HandoverQueryService {
  private final JdbcTemplate jdbc;
  private final MembershipService memberships;
  public HandoverQueryService(JdbcTemplate jdbc,MembershipService memberships){this.jdbc=jdbc;this.memberships=memberships;}
- @org.springframework.transaction.annotation.Transactional
+ @Transactional
  public UUID create(UUID org,String actor,String title,String receiver,List<String> requirements){
  memberships.requireRole(org,actor);
  jdbc.queryForObject("select id from organization where id=? for update",UUID.class,org);
@@ -58,7 +60,7 @@ public class HandoverQueryService {
  (?='all' or work_queue=?) and (?='ALL' or status=?)
  and (?='' or strpos(lower(title),lower(?))>0 or strpos(lower(sender),lower(?))>0 or strpos(lower(receiver),lower(?))>0)
  """;
- @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
  public RegisterPage register(UUID org,String actor,String queue,String status,String search,int page,int size){
   String role=memberships.requireRole(org,actor);
   if(!Set.of("all","action","waiting","closed").contains(queue)
