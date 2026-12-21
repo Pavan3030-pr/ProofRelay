@@ -1,17 +1,32 @@
-# Foundation API
+# ProofRelay API
 
-All API routes except GET /api/health require authentication. Browser sessions use Spring Security login and logout with CSRF. GET /api/session returns email and CSRF header/token. Do not log or cache tokens.
+All routes except GET /api/health require authentication. Browser sessions use Spring Security form login and logout with CSRF. GET /api/session returns the authenticated email and CSRF header/token. Never log or cache tokens.
 
-| Method | Route | Access |
+| Method | Route | Authorization |
 |---|---|---|
 | GET | /api/health | Public |
 | GET | /api/session | Authenticated |
 | GET | /api/organizations | Own memberships |
-| GET | /api/organizations/{id}/membership | Tenant member |
-| GET | /api/organizations/{id}/members | Tenant admin |
-| POST | /api/organizations/{id}/members | Tenant admin, CSRF |
-| DELETE | /api/organizations/{id}/members/{account} | Tenant admin, CSRF |
+| GET | /api/organizations/{org}/membership | Tenant member |
+| GET | /api/organizations/{org}/members | Tenant admin |
+| GET | /api/organizations/{org}/participants | Tenant member (eligible receiver emails) |
+| POST | /api/organizations/{org}/members | Tenant admin, CSRF |
+| DELETE | /api/organizations/{org}/members/{account} | Tenant admin, CSRF; block active handovers |
+| GET | /api/organizations/{org}/handovers | Own incoming/outgoing; admin sees tenant register |
+| POST | /api/organizations/{org}/handovers | Tenant member, CSRF |
+| GET | /api/organizations/{org}/handovers/{id} | Sender, receiver, tenant admin |
+| POST | /api/organizations/{org}/handovers/{id}/requirements/{requirement}/evidence | Sender; DRAFT or RETURNED; CSRF |
+| POST | /api/organizations/{org}/handovers/{id}/actions | Designated participant; CSRF |
+| GET | /api/organizations/{org}/handovers/{id}/evidence/{evidence} | Authorized record viewer; download |
 
-POST body: email, password, role (SUPERVISOR or TECHNICIAN). Returns 201 with accountId. Removal revokes membership, not global account. Admin removal is prohibited. Duplicate accounts return 409. Invalid requests return 400; unauthorized requests 401 or 403. Request correlation uses X-Request-ID. Rate limiting returns 429; current limiter is per instance and remote address, not distributed. Production proxy configuration must be verified.
+Create handover request: `{"title":"Pump maintenance","receiver":"receiver@example.test","requirements":["Service report","Inspection photo"]}`.
 
-Authenticated OpenAPI: /v3/api-docs and /swagger-ui/index.html. No public registration. HTTPS required in production. Independent security review remains a separate acceptance gate.
+Upload uses multipart form fields **file** and **version**, where version is the current numeric detail revision. Allowed extensions: PDF, PNG, JPG/JPEG, TXT, CSV. Bytes must be 1–1,048,576. The server hashes stored bytes. Uploads are downloads only and no inline rendering is performed.
+
+Action request: `{"version":2,"action":"offer"}`; accepted action values: offer (sender), accept (receiver), return (receiver; nonblank reason), cancel (sender; nonblank reason). Return clears current attached proof but retains history and all revisions. Acceptance/cancellation closes the record. Version is mandatory and stale writes produce 409 rather than silently overriding another actor.
+
+Detail contains status, owner, version, updatedAt, ordered requirements with evidence metadata (no file bytes), and event history. The current owner remains sender unless status is ACCEPTED. Historical evidence IDs are returned on audit events; downloads are scoped to the same handover and verified before delivery.
+
+Errors: 400 invalid values, 401 unauthenticated, 403 forbidden, 404 record not visible/not found, 409 stale state / missing evidence / quota / active member removal, 413 file too large, 429 throttled. Requests carry X-Request-ID. The limiter is per instance and per remote address; deployed forwarding and multi-instance policy require separate validation.
+
+Authenticated OpenAPI endpoints: /v3/api-docs and /swagger-ui/index.html. Production must use HTTPS.

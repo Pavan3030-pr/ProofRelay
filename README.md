@@ -1,18 +1,91 @@
 # ProofRelay
 
-Evidence-backed operational handovers.
+**Evidence-backed responsibility transfer for property maintenance and small operations teams.**
 
-- backend/: Java 21, Spring Boot, PostgreSQL, Flyway, Spring Security.
-- frontend/: React and TypeScript.
-- infrastructure/: local PostgreSQL compose configuration.
+A completed task is not the same as an accepted handover. ProofRelay keeps responsibility with the current owner until a named receiver explicitly accepts the required evidence. This is a runnable KALNYX Build Challenge entry (KX-010), not an AI chatbot.
 
-## Development
-Set DATABASE_PASSWORD in the environment. Start PostgreSQL with docker compose -f infrastructure/compose.yml up -d. Run Maven verify from backend/ and npm install followed by npm run build from frontend/.
+## Product workflow
 
-## Initial organization
-For a trusted operator only, set PROOFRELAY_BOOTSTRAP_ENABLED=true, PROOFRELAY_BOOTSTRAP_ORGANIZATION, PROOFRELAY_BOOTSTRAP_EMAIL and PROOFRELAY_BOOTSTRAP_PASSWORD for a single backend startup. Disable bootstrap after provisioning and remove the password from the environment. Duplicate accounts fail transactionally. No public registration endpoint is exposed.
+1. An administrator provisions an organization and team members.
+2. A sender creates a handover with a named receiver and ordered evidence requirements.
+3. The sender attaches actual files. The server computes SHA-256 and stores immutable evidence revisions in PostgreSQL.
+4. The sender offers the complete record; the original owner retains responsibility.
+5. The receiver accepts responsibility or returns the record with a specific correction reason. Returning invalidates current proof but preserves revision history; the sender must attach fresh evidence before offering again.
+6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions.
 
-## Foundation API
-GET /api/health is public. GET /api/organizations/{id}/membership requires HTTP Basic authentication and organization membership. Use TLS outside local development. HTTP Basic is temporary; browser session authentication and full workflow authorization remain future work.
+The landing illustration is explicitly illustrative, while the signed-in register and evidence workflow are backed by real persisted data.
 
-CI runs Maven tests with PostgreSQL and builds the frontend. The frontend is a foundation preview, not a functional workspace.
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser / React + TypeScript] -->|Same-origin HTTPS + session CSRF| S[Spring Boot Java 21]
+    S --> A[Identity and tenant roles]
+    S --> H[Handover orchestration]
+    H --> D[Pure Java state machine]
+    A --> P[(PostgreSQL / Flyway)]
+    H --> P
+    P --> E[Evidence bytes / SHA-256 / activity events]
+```
+
+- **Backend:** Java 21, Spring Boot, Spring JDBC, Spring Security, Flyway, PostgreSQL.
+- **Frontend:** React 19, TypeScript, Vite; responsive operational register and evidence inspection.
+- **Deployment:** root multi-stage Docker image packages frontend and backend on one origin. No paid AI or external model dependency.
+- **Testing:** JUnit and PostgreSQL integration tests; real Playwright browser sessions and axe accessibility checks; GitHub Actions build, browser and dependency workflows.
+
+## Run locally
+
+Requirements: Java 21 JDK, Maven 3.9+, Node.js 22+, PostgreSQL 16 (or Docker Compose). Never commit credentials.
+
+### Docker Compose (development)
+
+Set environment variables before the first startup (use a strong unique password of at least 12 characters):
+
+```bash
+export DATABASE_PASSWORD='<local database password>'
+export PROOFRELAY_BOOTSTRAP_ENABLED=true
+export PROOFRELAY_BOOTSTRAP_ORGANIZATION='Example Maintenance'
+export PROOFRELAY_BOOTSTRAP_EMAIL='admin@example.test'
+export PROOFRELAY_BOOTSTRAP_PASSWORD='<unique administrator password>'
+docker compose -f infrastructure/compose.yml up --build
+```
+
+Open http://localhost:8080. Sign in and create a technician account in Member directory. After initial provisioning, disable bootstrap and remove its password from the environment. Bootstrap is idempotent for the same exact account, organization and password; conflicting settings fail closed.
+
+### Local processes
+
+Start a PostgreSQL instance with database and user `proofrelay`. Set `DATABASE_URL` (JDBC), `DATABASE_USER`, `DATABASE_PASSWORD`, and bootstrap variables for the first startup.
+
+```bash
+cd backend
+SESSION_COOKIE_SECURE=false mvn spring-boot:run
+# Separate terminal:
+cd frontend
+npm ci
+npm run dev
+```
+
+Visit http://localhost:5173. In production keep secure session cookies and use TLS.
+
+## Verification
+
+```bash
+cd backend
+RUN_DB_TESTS=true mvn verify
+cd ../frontend
+npm ci
+npm run build
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+Browser tests expect the dedicated synthetic test organization and accounts configured by [browser CI](.github/workflows/browser.yml), not a production database. Never run them against an actual tenant.
+
+- [API contract](docs/api.md)
+- [Architecture and data model](docs/architecture.md)
+- [Security and limitations](SECURITY.md)
+- [Two-minute demo and code ownership guide](docs/demo.md)
+
+## Scope and honest limitations
+
+This is a focused operational MVP, not an enterprise SLA service. No external notifications, public signup, mobile app, multi-region HA, external malware scanning or compliance certification. Evidence files are restricted by filename and size, stored as opaque bytes, and served only as authenticated downloads. SHA-256 confirms byte integrity, not factual correctness; receivers must review evidence. The history is append-only through app APIs, not a cryptographically tamper-proof ledger against database administrators. Each file is limited to 1 MiB, 60 revisions per handover, and 100 MiB total evidence per organization. The register returns its latest 100 authorized records. Free hosts can cold-start and may have quotas; review before real production usage.

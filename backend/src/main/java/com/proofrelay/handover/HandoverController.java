@@ -1,14 +1,47 @@
 package com.proofrelay.handover;
+
 import java.security.Principal;
 import java.util.*;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
 @RestController
 @RequestMapping("/api/organizations/{organization}/handovers")
 public class HandoverController {
- private final HandoverQueryService service;
- public HandoverController(HandoverQueryService service){this.service=service;}
- public record Draft(String title,String receiver,List<String> requirements){}
- @PostMapping @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
- public Map<String,UUID> create(@PathVariable("organization") UUID organization,Principal principal,@RequestBody Draft draft){return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements()));}
- @GetMapping public List<HandoverQueryService.Summary> list(@PathVariable("organization") UUID organization,Principal principal){return service.list(organization,principal.getName());}
+    private final HandoverQueryService service;
+    private final HandoverWorkflowService workflow;
+    public HandoverController(HandoverQueryService service,HandoverWorkflowService workflow){this.service=service;this.workflow=workflow;}
+    public record Draft(String title,String receiver,List<String> requirements){}
+    public record Action(Long version,String action,String reason){}
+    @PostMapping @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,UUID> create(@PathVariable("organization") UUID organization,Principal principal,@RequestBody Draft draft){
+        return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements()));
+    }
+    @GetMapping public List<HandoverQueryService.Summary> list(@PathVariable("organization") UUID organization,Principal principal){
+        return service.list(organization,principal.getName());
+    }
+    @GetMapping("/{id}")
+    public HandoverWorkflowService.Detail detail(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal){
+        return workflow.detail(org,id,principal.getName());
+    }
+    @PostMapping(path="/{id}/requirements/{requirement}/evidence", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public HandoverWorkflowService.Detail attach(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,
+        @PathVariable("requirement") UUID requirement,Principal principal,@RequestParam("version") long version,
+        @RequestParam("file") MultipartFile file) throws java.io.IOException {
+        return workflow.attach(org,id,requirement,principal.getName(),version,file.getOriginalFilename(),file.getBytes());
+    }
+    @PostMapping("/{id}/actions")
+    public HandoverWorkflowService.Detail act(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal,@RequestBody Action body){
+        if(body.version()==null||body.version()<0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A record version is required.");
+        return workflow.act(org,id,principal.getName(),body.version(),body.action(),body.reason());
+    }
+    @GetMapping("/{id}/evidence/{evidence}")
+    public ResponseEntity<byte[]> download(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,@PathVariable("evidence") UUID evidence,Principal principal){
+        var file=workflow.download(org,id,evidence,principal.getName());
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename(file.filename()).build().toString())
+            .header("X-Content-Type-Options","nosniff").header("X-Evidence-SHA256",file.digest()).cacheControl(CacheControl.noStore()).body(file.content());
+    }
 }

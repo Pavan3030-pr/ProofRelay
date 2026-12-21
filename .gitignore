@@ -4,3 +4,6 @@ dist/
 .env
 .idea/
 *.iml
+
+frontend/test-results/
+frontend/playwright-report/

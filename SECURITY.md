@@ -1,7 +1,18 @@
 # Security
 
-Use HTTPS and secure cookies in deployed environments. Keep database and bootstrap credentials outside source control. Disable bootstrap after initial provisioning. CSRF protection must remain enabled for browser requests. Every tenant-scoped endpoint must verify membership and an explicit role allowlist where privileged actions are involved.
+Use HTTPS and secure cookies. Database and operator bootstrap credentials belong in runtime secrets, never Git. Disable bootstrap after provisioning. CSRF remains enabled for session mutations; HTTP Basic exists for authenticated API clients and requires TLS.
 
-Current controls: BCrypt, parameterized SQL, transactional provisioning, session rotation, HTTP-only SameSite cookies, tenant membership checks. HTTP Basic remains supported for API clients. Production rate limiting, dependency vulnerability assessment and independent penetration testing are not yet verified.
+## Implemented controls
 
-Report vulnerabilities privately to the repository owner. Do not include credentials or personal data in public issues.
+- BCrypt, session rotation, HttpOnly/SameSite cookies, parameterized SQL.
+- Tenant membership and participant authorization; tenant admin may read the tenant register but cannot accept or offer work for a different participant.
+- Transactional state changes with optimistic revision checks; accepted and cancelled records are locked.
+- Evidence size, extension and organization storage limits; sanitized filenames; attachment-only downloads and server SHA-256 verification. No inline rendering or automatic execution.
+- Transactional evidence revision and actor event history; return invalidates current proof but retains old revisions.
+- Rate limits per remote address and application instance, request correlation, safe API errors.
+
+## Scope
+
+No public signup; administrators create members. Uploads have no external malware scanning; do not open unexpected or untrusted downloads. File extension filtering is not content scanning. SHA-256 is byte integrity, not evidence authenticity. Audit history is append-only in application code, not tamper-proof against database operators. Production deployment should add sustained load/abuse testing, external audit, backup/restore drills, monitoring, stronger incident response and data retention policies. Free infrastructure is for demonstration, not customer production SLA.
+
+Report vulnerabilities privately to the repository owner. Do not include credentials or real customer data in public issues.

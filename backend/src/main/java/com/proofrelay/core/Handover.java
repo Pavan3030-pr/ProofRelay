@@ -2,7 +2,7 @@ package com.proofrelay.core;
 import java.util.*;
 import java.util.regex.Pattern;
 public record Handover(String sender,String receiver,List<Requirement> requirements,Map<String,String> evidence,Status status){
- public enum Status { DRAFT,OFFERED,ACCEPTED,RETURNED }
+ public enum Status { DRAFT,OFFERED,ACCEPTED,RETURNED,CANCELLED }
  private static final Pattern DIGEST=Pattern.compile("[a-f0-9]{64}");
  public record Requirement(String id,String description){
  public Requirement{if(id==null||id.isBlank()||description==null||description.isBlank())throw new IllegalArgumentException("Requirement ID and description are required");}}
@@ -21,6 +21,7 @@ public record Handover(String sender,String receiver,List<Requirement> requireme
  public Handover offer(String actor){requireActor(actor,sender);requireEditable();if(!missingRequirements().isEmpty())throw new IllegalStateException("Required evidence missing");return new Handover(sender,receiver,requirements,evidence,Status.OFFERED);}
  public Handover accept(String actor){requireActor(actor,receiver);requireOffered();return new Handover(sender,receiver,requirements,evidence,Status.ACCEPTED);}
  public Handover returnForChanges(String actor){requireActor(actor,receiver);requireOffered();return new Handover(sender,receiver,requirements,Map.of(),Status.RETURNED);}
+ public Handover cancel(String actor){requireActor(actor,sender);if(status==Status.ACCEPTED||status==Status.CANCELLED)throw new IllegalStateException("Handover is locked");return new Handover(sender,receiver,requirements,evidence,Status.CANCELLED);}
  private void requireEditable(){if(status!=Status.DRAFT&&status!=Status.RETURNED)throw new IllegalStateException("Handover is locked");}
  private void requireOffered(){if(status!=Status.OFFERED)throw new IllegalStateException("Handover must be offered");}
  private static void requireActor(String actor,String expected){if(!expected.equals(actor))throw new SecurityException("Actor is not authorized");}

@@ -15,6 +15,8 @@ public class OrganizationController {
  }
  @GetMapping
  public java.util.List<MembershipService.OrganizationSummary> organizations(Principal principal){return memberships.organizations(principal.getName());}
+ @GetMapping("/{id}/participants")
+ public java.util.List<MembershipService.Participant> participants(@PathVariable UUID id,Principal principal){return memberships.participants(id,principal.getName());}
  @GetMapping("/{id}/members")
  public java.util.List<MembershipService.MemberSummary> members(@PathVariable UUID id,Principal principal){return memberships.members(id,principal.getName());}
  public record NewMember(String email,String password,String role){}

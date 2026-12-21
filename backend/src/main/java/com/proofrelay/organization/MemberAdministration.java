@@ -3,6 +3,8 @@ import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MemberAdministration {
@@ -24,6 +26,10 @@ public class MemberAdministration {
  @Transactional
  public void removeMember(UUID org,String actor,UUID account){
  memberships.requireAnyRole(org,actor,"ADMIN");
+ jdbc.queryForObject("select id from organization where id=? for update",UUID.class,org);
+ memberships.requireAnyRole(org,actor,"ADMIN");
+ Boolean pending=jdbc.queryForObject("select exists(select 1 from handover_record where organization_id=? and status not in ('ACCEPTED','CANCELLED') and (sender_id=? or receiver_id=?))",Boolean.class,org,account,account);
+ if(Boolean.TRUE.equals(pending))throw new ResponseStatusException(HttpStatus.CONFLICT,"Complete active handovers before removing this member.");
  int removed=jdbc.update("delete from membership where organization_id=? and account_id=? and role<>'ADMIN'",org,account);
  if(removed==0)throw new IllegalArgumentException("Member cannot be removed");
  }

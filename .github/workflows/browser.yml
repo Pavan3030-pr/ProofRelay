@@ -43,7 +43,7 @@ jobs:
           cat /tmp/proofrelay-backend.log
           exit 1
       - working-directory: frontend
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - working-directory: frontend
         run: npx playwright install --with-deps chromium
       - working-directory: frontend

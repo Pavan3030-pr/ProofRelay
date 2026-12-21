@@ -8,6 +8,6 @@ public class ProvisioningRunner {
  @Bean
  @ConditionalOnProperty(name="proofrelay.bootstrap.enabled",havingValue="true")
  ApplicationRunner bootstrap(AccountProvisioner provisioner,Environment env){
- return args->provisioner.createOrganization(env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_ORGANIZATION"),env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_EMAIL"),env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_PASSWORD"));
+ return args->provisioner.bootstrapOrganization(env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_ORGANIZATION"),env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_EMAIL"),env.getRequiredProperty("PROOFRELAY_BOOTSTRAP_PASSWORD"));
  }
 }

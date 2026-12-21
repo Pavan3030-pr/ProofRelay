@@ -12,12 +12,15 @@ public class HandoverQueryService {
  @org.springframework.transaction.annotation.Transactional
  public UUID create(UUID org,String actor,String title,String receiver,List<String> requirements){
  memberships.requireRole(org,actor);
+ jdbc.queryForObject("select id from organization where id=? for update",UUID.class,org);
+ memberships.requireRole(org,actor);
  if(title==null||title.isBlank()||title.length()>160||receiver==null||receiver.length()>254||requirements==null||requirements.isEmpty()||requirements.size()>20||requirements.stream().anyMatch(r->r==null||r.isBlank()||r.length()>300))throw new IllegalArgumentException("Invalid handover draft");
  UUID sender=participant(org,actor),recipient=participant(org,receiver.trim().toLowerCase(Locale.ROOT));
  if(sender.equals(recipient))throw new IllegalArgumentException("Choose a different receiver");
  UUID id=UUID.randomUUID();
  jdbc.update("insert into handover_record(id,organization_id,title,sender_id,receiver_id) values(?,?,?,?,?)",id,org,title.trim(),sender,recipient);
- for(String requirement:requirements)jdbc.update("insert into handover_requirement(handover_id,id,description) values(?,?,?)",id,UUID.randomUUID(),requirement.trim());
+ for(int i=0;i<requirements.size();i++)jdbc.update("insert into handover_requirement(handover_id,id,description,position) values(?,?,?,?)",id,UUID.randomUUID(),requirements.get(i).trim(),i);
+ jdbc.update("insert into handover_event(handover_id,actor_id,action) values(?,?,?)",id,sender,"CREATED");
  return id;
  }
  private UUID participant(UUID org,String email){

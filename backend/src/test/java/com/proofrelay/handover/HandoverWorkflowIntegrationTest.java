@@ -1,0 +1,99 @@
+package com.proofrelay.handover;
+
+import com.proofrelay.identity.AccountProvisioner;
+import com.proofrelay.organization.MemberAdministration;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+@EnabledIfEnvironmentVariable(named="RUN_DB_TESTS",matches="true")
+class HandoverWorkflowIntegrationTest {
+    @Autowired AccountProvisioner provisioning;
+    @Autowired MemberAdministration members;
+    @Autowired HandoverQueryService drafts;
+    @Autowired HandoverWorkflowService workflow;
+    private UUID org,id,receiverId,requirement;
+    private String sender,receiver,outsider;
+    private static final String PASSWORD="workflow-test-password-123";
+    @BeforeEach void setup() {
+        sender=UUID.randomUUID()+"@example.test"; receiver=UUID.randomUUID()+"@example.test"; outsider=UUID.randomUUID()+"@example.test";
+        org=provisioning.createOrganization("Workflow test",sender,PASSWORD);
+        receiverId=members.createMember(org,sender,receiver,PASSWORD,"TECHNICIAN");
+        members.createMember(org,sender,outsider,PASSWORD,"TECHNICIAN");
+        id=drafts.create(org,sender,"Pump inspection",receiver,List.of("Inspection report"));
+        requirement=workflow.detail(org,id,sender).requirements().getFirst().id();
+    }
+    private void status(int expected,org.junit.jupiter.api.function.Executable operation){
+        var error=assertThrows(ResponseStatusException.class,operation);
+        assertEquals(expected,error.getStatusCode().value());
+    }
+    private HandoverWorkflowService.Detail attach(long version,String content) {
+        return workflow.attach(org,id,requirement,sender,version,"report.txt",content.getBytes(StandardCharsets.UTF_8));
+    }
+    @Test void completeCorrectionAndTransferRetainsHistory() throws Exception {
+        var draft=workflow.detail(org,id,sender);
+        assertEquals(sender,draft.owner());assertEquals(0,draft.version());assertEquals("CREATED",draft.events().getFirst().action());
+        status(409,()->workflow.act(org,id,sender,0,"offer",null));
+        var first=attach(0,"inspection v1");
+        var proof=first.requirements().getFirst().evidence();
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest("inspection v1".getBytes(StandardCharsets.UTF_8))),proof.digest());
+        assertArrayEquals("inspection v1".getBytes(StandardCharsets.UTF_8),workflow.download(org,id,proof.id(),receiver).content());
+        status(409,()->attach(0,"stale"));
+        var offered=workflow.act(org,id,sender,1,"offer",null);
+        assertEquals("OFFERED",offered.status());assertEquals(sender,offered.owner());
+        assertThrows(AccessDeniedException.class,()->workflow.act(org,id,sender,2,"accept",null));
+        status(409,()->attach(2,"locked"));
+        status(400,()->workflow.act(org,id,receiver,2,"return"," "));
+        var returned=workflow.act(org,id,receiver,2,"return","Serial number missing");
+        assertEquals("RETURNED",returned.status());assertNull(returned.requirements().getFirst().evidence());
+        assertEquals(sender,returned.owner());assertEquals("Serial number missing",returned.events().getFirst().detail());
+        assertEquals("inspection v1",new String(workflow.download(org,id,proof.id(),sender).content(),StandardCharsets.UTF_8));
+        assertEquals(proof.id(),returned.events().stream().filter(e->e.action().equals("EVIDENCE_ATTACHED")).findFirst().orElseThrow().evidenceId());
+        status(409,()->workflow.act(org,id,sender,3,"offer",null));
+        attach(3,"inspection v2 with serial");
+        workflow.act(org,id,sender,4,"offer",null);
+        var accepted=workflow.act(org,id,receiver,5,"accept",null);
+        assertEquals("ACCEPTED",accepted.status());assertEquals(receiver,accepted.owner());assertEquals(6,accepted.version());
+        assertEquals(7,accepted.events().size());
+        status(409,()->workflow.act(org,id,receiver,6,"accept",null));
+        status(409,()->attach(6,"cannot change"));
+        assertEquals(receiver,drafts.list(org,sender).getFirst().owner());
+    }
+    @Test void tenantAndParticipantIsolation(){
+        status(404,()->workflow.detail(org,id,outsider));
+        status(404,()->workflow.act(org,id,outsider,0,"offer",null));
+        assertThrows(AccessDeniedException.class,()->workflow.detail(UUID.randomUUID(),id,sender));
+        assertThrows(AccessDeniedException.class,()->workflow.attach(org,id,requirement,receiver,0,"report.txt",new byte[]{1}));
+        var proof=attach(0,"secret").requirements().getFirst().evidence();
+        status(404,()->workflow.download(org,id,proof.id(),outsider));
+        status(404,()->workflow.download(org,id,UUID.randomUUID(),sender));
+        assertTrue(drafts.list(org,outsider).isEmpty());
+    }
+    @Test void cancelledTransferRetainsOwnershipAndAllowsMemberRemoval(){
+        assertThrows(AccessDeniedException.class,()->workflow.act(org,id,receiver,0,"cancel","Invalid"));
+        var cancelled=workflow.act(org,id,sender,0,"cancel","Job no longer required");
+        assertEquals("CANCELLED",cancelled.status());assertEquals(sender,cancelled.owner());
+        status(409,()->workflow.act(org,id,sender,1,"offer",null));
+        members.removeMember(org,sender,receiverId);
+        assertThrows(AccessDeniedException.class,()->workflow.detail(org,id,receiver));
+    }
+    @Test void validatesFileAndPreventsStrandedTransfers(){
+        status(409,()->members.removeMember(org,sender,receiverId));
+        status(400,()->workflow.attach(org,id,requirement,sender,0,"report.txt",new byte[0]));
+        status(400,()->workflow.attach(org,id,requirement,sender,0,"report.txt",new byte[1048577]));
+        status(400,()->workflow.attach(org,id,requirement,sender,0,"report.html",new byte[]{1}));
+        status(404,()->workflow.attach(org,id,UUID.randomUUID(),sender,0,"report.txt",new byte[]{1}));
+        status(400,()->workflow.act(org,id,sender,0,"unknown",null));
+        assertEquals(0,workflow.detail(org,id,sender).version());
+    }
+}

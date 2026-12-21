@@ -108,3 +108,73 @@ for(const width of [390,768,1440])test('commercial landing navigation '+width,as
  await page.locator('.public-navigation').getByRole('link',{name:'Sign in',exact:true}).click();
  await expect(page.getByLabel('Work email')).toBeVisible();
 });
+
+test('evidence correction and acceptance transfer real ownership',async({page,browser},info)=>{
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ const email='reviewer-'+Date.now()+'@example.test';
+ await page.getByLabel('Email',{exact:true}).fill(email);
+ await page.getByLabel('Initial password').fill('ci-member-password-123');
+ await page.getByRole('button',{name:'Add member'}).click();
+ await expect(page.getByRole('row').filter({hasText:email})).toBeVisible();
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await page.getByRole('button',{name:'Prepare handover'}).click();
+ const title='Water pump acceptance '+Date.now();
+ await page.getByLabel('Handover title').fill(title);
+ await page.getByLabel('Proposed receiver email').fill(email);
+ await page.getByLabel('Requirement 1',{exact:true}).fill('Maintenance report');
+ await page.getByRole('button',{name:'Review draft'}).click();
+ await page.getByRole('button',{name:'Save handover draft'}).click();
+ await page.getByRole('button',{name:title,exact:true}).click();
+ await expect(page.getByRole('button',{name:'Offer for acceptance'})).toBeDisabled();
+ const upload=async(content:string)=>{
+   await page.getByLabel('File for requirement 1').setInputFiles({name:'report.txt',mimeType:'text/plain',buffer:Buffer.from(content)});
+   await page.getByRole('button',{name:'Attach evidence',exact:true}).click();
+   await expect(page.getByText('1 of 1 requirements attached')).toBeVisible();
+ };
+ const offer=async()=>{
+   await page.getByRole('button',{name:'Offer for acceptance'}).click();
+   await page.getByRole('button',{name:'Confirm offer'}).click();
+   await expect(page.getByText('Awaiting acceptance',{exact:true})).toBeVisible();
+ };
+ await upload('First version');
+ await offer();
+ const reviewer=await browser.newPage();
+ try{
+   await reviewer.goto('http://localhost:5173/login');
+   await reviewer.getByLabel('Work email').fill(email);
+   await reviewer.getByLabel('Password',{exact:true}).fill('ci-member-password-123');
+   await reviewer.getByRole('button',{name:'Sign in',exact:true}).click();
+   await reviewer.getByRole('button',{name:'Handovers',exact:true}).click();
+   await reviewer.getByRole('button',{name:title,exact:true}).click();
+   await expect(reviewer.getByRole('button',{name:'Accept responsibility'})).toBeVisible();
+   const download=reviewer.waitForEvent('download');
+   await reviewer.getByRole('link',{name:'report.txt ↓'}).click();
+   expect((await download).suggestedFilename()).toBe('report.txt');
+   await reviewer.getByLabel('Correction reason').fill('Add meter reading');
+   await reviewer.getByRole('button',{name:'Return for correction'}).click();
+   await expect(reviewer.getByText('Returned for correction',{exact:true}).first()).toBeVisible();
+   await page.getByRole('button',{name:'Refresh record'}).click();
+   await expect(page.getByText('0 of 1 requirements attached')).toBeVisible();
+   await expect(page.getByText('Add meter reading',{exact:true})).toBeVisible();
+   await upload('Corrected version with meter reading');
+   await offer();
+   await reviewer.getByRole('button',{name:'Refresh record'}).click();
+   await reviewer.getByRole('button',{name:'Accept responsibility'}).click();
+   await reviewer.getByRole('button',{name:'Confirm accept'}).click();
+   await expect(reviewer.getByText('Accepted',{exact:true})).toBeVisible();
+   await expect(reviewer.locator('.ownership-strip').getByText(email,{exact:true})).toBeVisible();
+   await expect(reviewer.getByRole('button',{name:'Attach evidence',exact:true})).toHaveCount(0);
+   await reviewer.screenshot({path:info.outputPath('accepted-transfer.png'),fullPage:true});
+   for(const width of [390,768,1440]){
+     await reviewer.setViewportSize({width,height:900});
+     expect(await reviewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+     await reviewer.screenshot({path:info.outputPath('accepted-'+width+'.png'),fullPage:true});
+     expect((await new AxeBuilder({page:reviewer}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+   }
+   await page.getByRole('button',{name:'Refresh record'}).click();
+   await expect(page.locator('.ownership-strip').getByText(email,{exact:true})).toBeVisible();
+ }finally{await reviewer.close()}
+});

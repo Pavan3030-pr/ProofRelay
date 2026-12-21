@@ -1,40 +1,48 @@
-# ProofRelay architecture
+# Architecture
 
-## Context
-Property-maintenance teams transfer operational responsibility only after evidence-backed acceptance. A modular monolith is selected for transactional consistency and low-cost deployment; microservices would introduce unnecessary distributed failure modes.
+ProofRelay uses a modular monolith: a small maintenance team needs consistency of ownership, evidence and event history more than a distributed microservice topology.
 
-## Runtime topology
-Browser (React/TypeScript) -> same-origin HTTPS gateway -> Spring Boot Java 21 -> PostgreSQL 16. The gateway serves the frontend and proxies /api and authentication routes. PostgreSQL is private in production. This is the target topology; gateway deployment is not yet implemented.
+## Runtime
 
-## Backend boundaries
-| Module | Responsibility | Allowed dependencies |
-|---|---|---|
-| identity | Accounts, credentials, sessions, provisioning | organization only through explicit provisioning contract |
-| organization | Tenant membership and role checks | shared |
-| core | Pure handover state machine | Java standard library |
-| web | HTTP transport and preview | core, organization, identity |
-| handover (planned) | Persistent handover orchestration | core, organization, evidence, audit |
-| evidence (planned) | Evidence metadata and integrity | organization, shared |
-| audit (planned) | Append-only business events | shared |
-| reporting (planned) | Read-only operational projections | handover read contract, organization |
+Browser (React + TypeScript) → HTTPS → Spring Boot / Spring Security → PostgreSQL 16. Production container embeds frontend assets in the Boot application; the local Nginx/Vite development modes proxy API and session routes on the same origin.
 
-Existing modules are identity, organization, core and web. Planned modules are not claimed as implemented. Core must never import Spring, JDBC, HTTP or identity. Transport must not execute SQL. Tenant-scoped services must authorize membership before accessing business records.
+| Module | Responsibility |
+|---|---|
+| identity | Accounts, BCrypt, form login, session fixation protection, operator provisioning |
+| organization | Tenant discovery, role checks, receiver roster and member administration |
+| core | Pure immutable handover domain and state transitions |
+| handover | Tenant-scoped draft and detail queries, transactional workflow, evidence revisions |
+| web | Request tracing, API problem responses, throttling and health |
 
-## Data and transactions
-Flyway owns schema changes. PostgreSQL is the authoritative store for accounts and memberships. Provisioning creates organization, account and ADMIN membership in one transaction. Handover persistence and optimistic concurrency are planned for Phase 2. Evidence bytes will use a storage abstraction; audit records will be committed with business changes.
+## Ownership state machine
 
-## Configuration
-Environment variables provide credentials and deployment-specific settings. Local HTTP may explicitly disable secure cookies; production requires HTTPS. Bootstrap is operator-only and disabled by default. Never commit secrets.
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> OFFERED: sender attaches all evidence and offers
+    OFFERED --> ACCEPTED: receiver accepts
+    OFFERED --> RETURNED: receiver supplies correction reason
+    RETURNED --> OFFERED: sender attaches fresh evidence and offers again
+    DRAFT --> CANCELLED: sender cancels
+    OFFERED --> CANCELLED: sender cancels
+    RETURNED --> CANCELLED: sender cancels
+    ACCEPTED --> [*]
+    CANCELLED --> [*]
+```
 
-## Security boundaries
-Browser session + CSRF, BCrypt, parameterized SQL, role allowlists, deny-by-default HTTP security. Every tenant query must use the authorized organization identifier. Independent security audit and deployed browser verification remain required.
+Owner = receiver only in ACCEPTED; otherwise sender. Domain mutations enforce role and state. The service loads the current record under tenant scope and transaction locks, verifies the supplied version and applies the same domain logic. The organization lock serializes draft creation, participant removal and transfer changes. PostgreSQL row locks and version increments prevent lost updates. The event and state change commit atomically. Transactional read snapshots prevent mismatched detail revisions.
+
+## Data
+
+V1 defines organizations, accounts and memberships. V2 defines records and requirements. V3 adds ordered requirements, record revision/updated time, cancellation, immutable evidence bytes and application-append-only event history. Existing draft rows receive a historical creation event. Evidence records retain their parent requirement and upload actor; the requirement points to a current revision. Return resets the current pointer without deleting old evidence.
+
+## Security
+
+Tenant membership checked for all operations, and record access limited to participants or tenant admin. Admin read access does not grant authority to accept another member's work. Inputs use parameterized SQL. Uploads are capped and renamed to safe download names; never rendered inline. SHA-256 recomputed on download validates stored bytes, not the meaning of the file. No secrets are stored in the repository. Accepted/cancelled records cannot be altered by workflow operations.
 
 ## Decisions
-- ADR-001: modular monolith over microservices.
-- ADR-002: PostgreSQL and Flyway over in-memory persistence.
-- ADR-003: same-origin browser sessions over browser-stored bearer tokens.
-- ADR-004: no paid AI or mandatory external AI service.
-- ADR-005: pure domain state machine separated from transport and persistence.
 
-## Verification
-CI compiles both applications, runs PostgreSQL-backed integration tests and audits dependencies. Architecture boundary tests enforce the pure core and transport separation. Deployment, full workflow and security acceptance are separate gates.
+- One Spring/React service in production: shared origin, no cross-origin cookie complexity.
+- PostgreSQL bytea for small capped evidence rather than a second paid storage service.
+- No AI dependency: deterministic rules for responsibility transfer.
+- Free demo hosting is not production capacity: cold starts, storage and compute limits, per-instance session/rate limiting, malware scanning and backups require review before customer production usage.
