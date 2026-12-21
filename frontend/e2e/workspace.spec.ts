@@ -141,7 +141,8 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
  };
  await upload('First version');
  await offer();
- const reviewer=await browser.newPage();
+ const reviewerContext=await browser.newContext();
+ const reviewer=await reviewerContext.newPage();
  try{
    await reviewer.goto('http://localhost:5173/login');
    await reviewer.getByLabel('Work email').fill(email);
@@ -176,5 +177,5 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
    }
    await page.getByRole('button',{name:'Refresh record'}).click();
    await expect(page.locator('.ownership-strip').getByText(email,{exact:true})).toBeVisible();
- }finally{await reviewer.close()}
+ }finally{await reviewerContext.close()}
 });

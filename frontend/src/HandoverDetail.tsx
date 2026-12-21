@@ -5,7 +5,7 @@ type Requirement={id:string;description:string;evidence:Evidence|null};
 type Event={sequence:number;actor:string;action:string;detail:string;at:string;evidenceId:string|null};
 type Detail={id:string;title:string;sender:string;receiver:string;status:string;owner:string;version:number;updatedAt:string;requirements:Requirement[];events:Event[]};
 const statuses:Record<string,string>={DRAFT:'Draft',OFFERED:'Awaiting acceptance',ACCEPTED:'Accepted',RETURNED:'Returned for correction',CANCELLED:'Cancelled'};
-const actions:Record<string,string>={CREATED:'Draft created',EVIDENCE_ATTACHED:'Evidence attached',OFFERED:'Offered for acceptance',RETURNED:'Returned for correction',CANCELLED:'Cancelled',ACCEPTED:'Responsibility accepted',CANCELLED:'Handover cancelled'};
+const actions:Record<string,string>={CREATED:'Draft created',EVIDENCE_ATTACHED:'Evidence attached',OFFERED:'Offered for acceptance',RETURNED:'Returned for correction',ACCEPTED:'Responsibility accepted',CANCELLED:'Handover cancelled'};
 const time=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 export function HandoverDetail({organization,id,user,onClose}:{organization:string;id:string;user:Session;onClose:()=>void}){
  const base='/api/organizations/'+encodeURIComponent(organization)+'/handovers/'+encodeURIComponent(id);
