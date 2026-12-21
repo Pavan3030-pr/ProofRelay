@@ -4,6 +4,10 @@
 
 A completed task is not the same as an accepted handover. ProofRelay keeps responsibility with the current owner until a named receiver explicitly accepts the required evidence. This is a runnable KALNYX Build Challenge entry (KX-010), not an AI chatbot.
 
+**Live application:** [proofrelay.onrender.com](https://proofrelay.onrender.com) · [Health endpoint](https://proofrelay.onrender.com/api/health)
+
+The live workspace is access-controlled. Judges can review the public landing page and use a dedicated account supplied by the entrant. Render free hosting sleeps after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
+
 ## Product workflow
 
 1. An administrator provisions an organization and team members.
@@ -14,6 +18,16 @@ A completed task is not the same as an accepted handover. ProofRelay keeps respo
 6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions.
 
 The landing illustration is explicitly illustrative, while the signed-in register and evidence workflow are backed by real persisted data.
+
+## Product screenshots
+
+Captured from the passing real browser test run using synthetic accounts and data.
+
+| Landing page | Operational register |
+|---|---|
+| ![ProofRelay landing](docs/screenshots/landing.png) | ![Handover register](docs/screenshots/register.png) |
+
+[View a completed responsibility transfer and its audit history](docs/screenshots/accepted-transfer.png).
 
 ## Architecture
 
@@ -81,6 +95,7 @@ npm run test:e2e
 
 Browser tests expect the dedicated synthetic test organization and accounts configured by [browser CI](.github/workflows/browser.yml), not a production database. Never run them against an actual tenant.
 
+- [Verification evidence and CI results](docs/verification.md)
 - [API contract](docs/api.md)
 - [Architecture and data model](docs/architecture.md)
 - [Security and limitations](SECURITY.md)
