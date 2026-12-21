@@ -21,13 +21,13 @@ The landing illustration is explicitly illustrative, while the signed-in registe
 
 ## Product screenshots
 
-Captured from the passing real browser test run using synthetic accounts and data.
+Captured from the passing [browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50908035733) using synthetic accounts and actual PostgreSQL records (before final color consistency adjustment).
 
 | Landing page | Operational register |
 |---|---|
 | ![ProofRelay landing](docs/screenshots/landing.png) | ![Handover register](docs/screenshots/register.png) |
 
-[View a completed responsibility transfer and its audit history](docs/screenshots/accepted-transfer.png).
+[View a completed responsibility transfer and its audit history](docs/screenshots/accepted-transfer.png) · [Mobile action queue](docs/screenshots/register-mobile.png).
 
 ## Architecture
 
