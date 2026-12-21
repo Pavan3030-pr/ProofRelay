@@ -15,7 +15,7 @@ The live workspace is access-controlled. Judges can review the public landing pa
 3. The sender attaches actual files. The server computes SHA-256 and stores immutable evidence revisions in PostgreSQL.
 4. The sender offers the complete record; the original owner retains responsibility.
 5. The receiver accepts responsibility or returns the record with a specific correction reason. Returning invalidates current proof but preserves revision history; the sender must attach fresh evidence before offering again.
-6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions.
+6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions. Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
 
 The landing illustration is explicitly illustrative, while the signed-in register and evidence workflow are backed by real persisted data.
 
@@ -43,7 +43,7 @@ flowchart LR
 ```
 
 - **Backend:** Java 21, Spring Boot, Spring JDBC, Spring Security, Flyway, PostgreSQL.
-- **Frontend:** React 19, TypeScript, Vite; responsive operational register and evidence inspection.
+- **Frontend:** React 19, TypeScript, Vite; responsive operational register, personal action queues, evidence inspection and downloadable acceptance receipts.
 - **Deployment:** root multi-stage Docker image packages frontend and backend on one origin. No paid AI or external model dependency.
 - **Testing:** JUnit and PostgreSQL integration tests; real Playwright browser sessions and axe accessibility checks; GitHub Actions build, browser and dependency workflows.
 

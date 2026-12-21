@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 test('administrator workspace lifecycle',async({page},info)=>{
  await page.goto('http://localhost:5173');
  await page.getByRole('link',{name:'Sign in to workspace'}).click();
@@ -7,6 +8,8 @@ test('administrator workspace lifecycle',async({page},info)=>{
  await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
  await expect(page).toHaveURL('http://localhost:5173/');
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Member directory'}).click();
  await expect(page.getByRole('heading',{name:'Browser test organization'})).toBeVisible();
  await page.screenshot({path:info.outputPath('workspace.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
@@ -45,6 +48,7 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await page.getByLabel('Work email').fill('admin@example.test');
  await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Member directory'}).click();
  const email='receiver-'+Date.now()+'@example.test';
  await page.getByLabel('Email',{exact:true}).fill(email);
  await page.getByLabel('Initial password').fill('ci-member-password-123');
@@ -57,6 +61,11 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await page.getByLabel('Handover title').fill(title);
  await page.getByLabel('Proposed receiver email').fill(email);
  await page.getByLabel('Requirement 1',{exact:true}).fill('Inspection report');
+ await page.getByRole('button',{name:'+ Add requirement'}).click();
+ await page.getByLabel('Requirement 2',{exact:true}).fill('inspection REPORT');
+ await page.getByRole('button',{name:'Review draft'}).click();
+ await expect(page.getByRole('alert')).toContainText('distinct description');
+ await page.getByRole('button',{name:'Remove requirement 2'}).click();
  await page.getByRole('button',{name:'Review draft'}).click();
  await expect(page.getByRole('heading',{name:title})).toBeVisible();
  await page.screenshot({path:info.outputPath('draft-review.png'),fullPage:true});
@@ -64,6 +73,7 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
  await page.reload();
  await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await page.getByRole('button',{name:/Needs your action/}).click();
  await page.getByLabel('Search handovers').fill(title);
  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
  await page.screenshot({path:info.outputPath('handover-register.png'),fullPage:true});
@@ -84,6 +94,7 @@ for(const width of [390,768])test('authenticated workspace responsive '+width,as
  await page.getByLabel('Work email').fill('admin@example.test');
  await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Member directory'}).click();
  await expect(page.getByRole('heading',{name:'Browser test organization'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('directory-'+width+'.png'),fullPage:true});
@@ -101,7 +112,7 @@ for(const width of [390,768,1440])test('commercial landing navigation '+width,as
  await page.goto('http://localhost:5173');
  await expect(page.getByRole('heading',{name:/Responsibility,\s*accounted for/})).toBeVisible();
  await expect(page.getByText('Illustrative record / 024')).toBeVisible();
- await expect(page.getByText('Organization access and persistent handover drafts.',{exact:false})).toBeVisible();
+ await expect(page.getByText('Authorised teams create persistent handovers,',{exact:false})).toBeVisible();
  await page.locator('.precision-actions').getByRole('link',{name:'How it works'}).click();
  await expect(page).toHaveURL(/#handover-standard$/);
  await expect(page.getByRole('heading',{name:'One record. Three decisions.'})).toBeVisible();
@@ -114,6 +125,7 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
  await page.getByLabel('Work email').fill('admin@example.test');
  await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Member directory'}).click();
  const email='reviewer-'+Date.now()+'@example.test';
  await page.getByLabel('Email',{exact:true}).fill(email);
  await page.getByLabel('Initial password').fill('ci-member-password-123');
@@ -149,6 +161,8 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
    await reviewer.getByLabel('Password',{exact:true}).fill('ci-member-password-123');
    await reviewer.getByRole('button',{name:'Sign in',exact:true}).click();
    await reviewer.getByRole('button',{name:'Handovers',exact:true}).click();
+   await reviewer.getByRole('button',{name:/Needs your action/}).click();
+   await expect(reviewer.getByRole('button',{name:title,exact:true})).toBeVisible();
    await reviewer.getByRole('button',{name:title,exact:true}).click();
    await expect(reviewer.getByRole('button',{name:'Accept responsibility'})).toBeVisible();
    const download=reviewer.waitForEvent('download');
@@ -168,6 +182,19 @@ test('evidence correction and acceptance transfer real ownership',async({page,br
    await expect(reviewer.getByText('Accepted',{exact:true})).toBeVisible();
    await expect(reviewer.locator('.ownership-strip').getByText(email,{exact:true})).toBeVisible();
    await expect(reviewer.getByRole('button',{name:'Attach evidence',exact:true})).toHaveCount(0);
+   await expect(reviewer.locator('.ownership-strip .accepted-owner')).toContainText(email);
+   const receiptDownload=reviewer.waitForEvent('download');
+   await reviewer.getByRole('link',{name:'Download acceptance receipt'}).click();
+   const receipt=await receiptDownload;
+   expect(receipt.suggestedFilename()).toMatch(/^proofrelay-acceptance-.*\.txt$/);
+   const receiptFile=await receipt.path();
+   expect(receiptFile).toBeTruthy();
+   const result=await readFile(receiptFile!,'utf8');
+   expect(result).toContain('Status: ACCEPTED');
+   expect(result).toContain('Current owner: '+email);
+   expect(result).toContain('Add meter reading');
+   expect(result).toContain('SHA-256:');
+   await reviewer.screenshot({path:info.outputPath('receipt-ready.png'),fullPage:true});
    await reviewer.screenshot({path:info.outputPath('accepted-transfer.png'),fullPage:true});
    for(const width of [390,768,1440]){
      await reviewer.setViewportSize({width,height:900});

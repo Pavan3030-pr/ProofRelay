@@ -14,8 +14,8 @@ export function HandoverDetail({organization,id,user,onClose}:{organization:stri
  useEffect(()=>{let live=true;setLoading(true);setError('');request<Detail>(base).then(d=>{if(live)setRecord(d)}).catch(e=>{if(live)setError(e instanceof Error?e.message:'Unable to load handover.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[base,retry]);
  async function mutate(path:string,init:RequestInit,message:string){
   setBusy(true);setError('');setNotice('');
-  try{const next=await request<Detail>(base+path,init);setRecord(next);setNotice(message);setReason('');setCancelReason('');}
-  catch(e){setError(e instanceof ApiError?e.message:'Unable to complete your action.');}
+  try{const next=await request<Detail>(base+path,init);setRecord(next);setNotice(message);setReason('');setCancelReason('');return true;}
+  catch(e){setError(e instanceof ApiError?e.message:'Unable to complete your action.');return false;}
   finally{setBusy(false);setConfirmation(null)}
  }
  function act(action:string){
@@ -27,17 +27,17 @@ export function HandoverDetail({organization,id,user,onClose}:{organization:stri
  const reviewer=!!record&&record.receiver===user.email&&record.status==='OFFERED';
  const ready=record?.requirements.filter(r=>r.evidence).length??0;
  return <article className="detail-panel" aria-label="Handover detail">
-  <div className="detail-nav"><button onClick={onClose} disabled={busy}>← Back to register</button><button disabled={busy||loading} onClick={()=>setRetry(n=>n+1)}>Refresh record</button></div>
+  <div className="detail-nav"><button onClick={onClose} disabled={busy}>← Back to register</button><div className="detail-actions">{record?.status==='ACCEPTED'&&<a className="receipt-download" href={base+'/receipt'} download>Download acceptance receipt ↓</a>}<button disabled={busy||loading} onClick={()=>setRetry(n=>n+1)}>Refresh record</button></div></div>
   {error&&<p className="detail-message" role="alert">{error} <button disabled={busy||loading} onClick={()=>setRetry(n=>n+1)}>Reload</button></p>}
   {notice&&<p className="detail-message" role="status">{notice}</p>}
   {loading?<p role="status">Loading handover…</p>:record&&<>
   <div className="detail-heading"><div><p className="eyebrow">Transfer record</p><h2>{record.title}</h2><p className="muted">Updated {time(record.updatedAt)} · Revision {record.version}</p></div><span className={'detail-state handover-status status-'+record.status.toLowerCase()}>{statuses[record.status]}</span></div>
-  <div className="ownership-strip"><div><span>Current owner</span><strong>{record.owner}</strong></div><div className="ownership-arrow" aria-hidden="true">→</div><div><span>{record.status==='ACCEPTED'?'Previous owner':'Proposed receiver'}</span><strong>{record.status==='ACCEPTED'?record.sender:record.receiver}</strong></div><p>{record.status==='ACCEPTED'?'The receiver accepted the transfer. This record is locked.':record.status==='CANCELLED'?'This transfer was cancelled. Ownership did not change.':'Responsibility stays with the sender until the receiver accepts.'}</p></div>
+  <div className="ownership-strip"><div><span>{record.status==='ACCEPTED'?'Previous owner':'Current owner'}</span><strong>{record.sender}</strong></div><div className="ownership-arrow" aria-hidden="true">→</div><div className={record.status==='ACCEPTED'?'accepted-owner':''}><span>{record.status==='ACCEPTED'?'Current owner':'Proposed receiver'}</span><strong>{record.receiver}</strong></div><p>{record.status==='ACCEPTED'?'The receiver accepted the transfer. This record is locked.':record.status==='CANCELLED'?'This transfer was cancelled. Ownership did not change.':'Responsibility stays with the sender until the receiver accepts.'}</p></div>
   <div className="detail-grid"><div className="detail-evidence">
    <div className="detail-section-heading"><div><h3>Required evidence</h3><p>{ready} of {record.requirements.length} requirements attached</p></div><progress aria-label="Evidence completeness" max={record.requirements.length} value={ready}/></div>
    <ul className="evidence-list">{record.requirements.map((r,i)=><li key={r.id}><div className="requirement-heading"><strong>{r.description}</strong><span className={r.evidence?'evidence-ready':'evidence-missing'}>{r.evidence?'Attached':'Missing'}</span></div>
     {r.evidence&&<div className="file-summary"><a href={base+'/evidence/'+r.evidence.id} download>{r.evidence.filename} ↓</a><span>{Math.max(1,Math.round(r.evidence.bytes/1024))} KB · {time(r.evidence.uploadedAt)}</span><details><summary>SHA-256 fingerprint</summary><code>{r.evidence.digest}</code></details></div>}
-    {editable&&<form className="evidence-upload" onSubmit={e=>{e.preventDefault();if(!record)return;const form=e.currentTarget;const data=new FormData(form);const file=data.get('file');if(!(file instanceof File)||file.size<1||file.size>1048576){setError('Choose a file between 1 byte and 1 MiB.');return}data.append('version',String(record.version));void mutate('/requirements/'+r.id+'/evidence',{method:'POST',headers:{[user.csrfHeader]:user.csrfToken},body:data},'Evidence attached.');form.reset();}}>
+    {editable&&<form className="evidence-upload" onSubmit={async e=>{e.preventDefault();if(!record)return;const form=e.currentTarget;const data=new FormData(form);const file=data.get('file');if(!(file instanceof File)||file.size<1||file.size>1048576){setError('Choose a file between 1 byte and 1 MiB.');return}data.append('version',String(record.version));if(await mutate('/requirements/'+r.id+'/evidence',{method:'POST',headers:{[user.csrfHeader]:user.csrfToken},body:data},'Evidence attached.'))form.reset();}}>
      <label htmlFor={'proof-'+r.id}>File for requirement {i+1}</label><input id={'proof-'+r.id} name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv" required disabled={busy}/><button disabled={busy} type="submit">{r.evidence?'Replace evidence':'Attach evidence'}</button>
     </form>}</li>)}</ul>
    {editable&&<p className="muted">PDF, PNG, JPG, TXT or CSV · Up to 1 MiB each. Files are stored as downloads, not opened automatically.</p>}

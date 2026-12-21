@@ -15,6 +15,7 @@ public class HandoverQueryService {
  jdbc.queryForObject("select id from organization where id=? for update",UUID.class,org);
  memberships.requireRole(org,actor);
  if(title==null||title.isBlank()||title.length()>160||receiver==null||receiver.length()>254||requirements==null||requirements.isEmpty()||requirements.size()>20||requirements.stream().anyMatch(r->r==null||r.isBlank()||r.length()>300))throw new IllegalArgumentException("Invalid handover draft");
+ if(requirements.stream().map(r->r.strip().toLowerCase(Locale.ROOT)).distinct().count()!=requirements.size())throw new IllegalArgumentException("Evidence requirements must be distinct");
  UUID sender=participant(org,actor),recipient=participant(org,receiver.trim().toLowerCase(Locale.ROOT));
  if(sender.equals(recipient))throw new IllegalArgumentException("Choose a different receiver");
  UUID id=UUID.randomUUID();

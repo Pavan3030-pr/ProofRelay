@@ -98,6 +98,44 @@ public class HandoverWorkflowService {
         return detail(load(org,id,actor,memberships.requireRole(org,actor),false));
     }
 
+    /** A human-readable acceptance record built from a consistent authorized database snapshot. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public String receipt(UUID org, UUID id, String actor) {
+        Detail record = detail(load(org,id,actor,memberships.requireRole(org,actor),false));
+        if (!record.status().equals("ACCEPTED"))
+            throw problem(HttpStatus.CONFLICT,"An acceptance receipt is available after the receiver accepts.");
+        Event acceptance = record.events().stream().filter(e -> e.action().equals("ACCEPTED"))
+                .findFirst().orElseThrow(() -> problem(HttpStatus.CONFLICT,"Acceptance event not found."));
+        StringBuilder out = new StringBuilder("PROOFRELAY | ACCEPTANCE RECEIPT\n");
+        out.append("Record ID: ").append(record.id()).append("\nRevision: ").append(record.version())
+                .append("\nTitle: ").append(oneLine(record.title()))
+                .append("\nStatus: ACCEPTED\nPrevious owner: ").append(oneLine(record.sender()))
+                .append("\nCurrent owner: ").append(oneLine(record.owner()))
+                .append("\nAccepted by: ").append(oneLine(acceptance.actor()))
+                .append("\nAccepted at: ").append(acceptance.at()).append("\n\nACCEPTED EVIDENCE\n");
+        int number=0;
+        for (Requirement requirement : record.requirements()) {
+            Evidence evidence=requirement.evidence();
+            if(evidence==null) throw problem(HttpStatus.CONFLICT,"Accepted evidence is missing.");
+            out.append(++number).append(". ").append(oneLine(requirement.description())).append("\n   ")
+                    .append(oneLine(evidence.filename())).append(" | ").append(evidence.bytes()).append(" bytes\n   SHA-256: ")
+                    .append(evidence.digest()).append("\n   Evidence ID: ").append(evidence.id()).append("\n");
+        }
+        out.append("\nRECORDED DECISIONS AND REVISIONS (oldest first)\n");
+        record.events().stream().sorted(Comparator.comparingLong(Event::sequence)).forEach(e -> {
+            out.append(e.sequence()).append(" | ").append(e.at()).append(" | ").append(e.action())
+                    .append(" | ").append(oneLine(e.actor()));
+            if(!e.detail().isBlank())out.append(" | ").append(oneLine(e.detail()));
+            if(e.evidenceId()!=null)out.append(" | evidence ").append(e.evidenceId());
+            out.append("\n");
+        });
+        return out.append("\nThis record reflects the application audit trail. SHA-256 identifies stored bytes, not factual accuracy. This is not a digitally signed certificate.\n").toString();
+    }
+
+    private static String oneLine(String text) {
+        return text.replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}]", " ");
+    }
+
     @Transactional(readOnly = true)
     public Download download(UUID org, UUID id, UUID evidence, String actor) {
         load(org,id,actor,memberships.requireRole(org,actor),false);

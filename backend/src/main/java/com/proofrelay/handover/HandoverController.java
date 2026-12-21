@@ -37,6 +37,12 @@ public class HandoverController {
         if(body.version()==null||body.version()<0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A record version is required.");
         return workflow.act(org,id,principal.getName(),body.version(),body.action(),body.reason());
     }
+    @GetMapping("/{id}/receipt")
+    public ResponseEntity<String> receipt(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal){
+        return ResponseEntity.ok().contentType(new MediaType("text","plain",java.nio.charset.StandardCharsets.UTF_8))
+            .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename("proofrelay-acceptance-"+id+".txt").build().toString())
+            .header("X-Content-Type-Options","nosniff").cacheControl(CacheControl.noStore()).body(workflow.receipt(org,id,principal.getName()));
+    }
     @GetMapping("/{id}/evidence/{evidence}")
     public ResponseEntity<byte[]> download(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,@PathVariable("evidence") UUID evidence,Principal principal){
         var file=workflow.download(org,id,evidence,principal.getName());

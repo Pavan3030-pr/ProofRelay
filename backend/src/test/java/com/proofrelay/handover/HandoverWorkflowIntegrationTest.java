@@ -42,6 +42,7 @@ class HandoverWorkflowIntegrationTest {
     }
     @Test void completeCorrectionAndTransferRetainsHistory() throws Exception {
         var draft=workflow.detail(org,id,sender);
+        status(409,()->workflow.receipt(org,id,sender));
         assertEquals(sender,draft.owner());assertEquals(0,draft.version());assertEquals("CREATED",draft.events().getFirst().action());
         status(409,()->workflow.act(org,id,sender,0,"offer",null));
         var first=attach(0,"inspection v1");
@@ -65,6 +66,14 @@ class HandoverWorkflowIntegrationTest {
         var accepted=workflow.act(org,id,receiver,5,"accept",null);
         assertEquals("ACCEPTED",accepted.status());assertEquals(receiver,accepted.owner());assertEquals(6,accepted.version());
         assertEquals(7,accepted.events().size());
+        String receipt=workflow.receipt(org,id,receiver);
+        assertTrue(receipt.contains("Status: ACCEPTED"));
+        assertTrue(receipt.contains("Previous owner: "+sender));
+        assertTrue(receipt.contains("Current owner: "+receiver));
+        assertTrue(receipt.contains(accepted.requirements().getFirst().evidence().digest()));
+        assertTrue(receipt.contains("Serial number missing"));
+        assertTrue(receipt.contains(proof.digest()));
+        status(404,()->workflow.receipt(org,id,outsider));
         status(409,()->workflow.act(org,id,receiver,6,"accept",null));
         status(409,()->attach(6,"cannot change"));
         assertEquals(receiver,drafts.list(org,sender).getFirst().owner());
@@ -86,6 +95,9 @@ class HandoverWorkflowIntegrationTest {
         status(409,()->workflow.act(org,id,sender,1,"offer",null));
         members.removeMember(org,sender,receiverId);
         assertThrows(AccessDeniedException.class,()->workflow.detail(org,id,receiver));
+    }
+    @Test void rejectsDuplicateEvidenceRequirements(){
+        assertThrows(IllegalArgumentException.class,()->drafts.create(org,sender,"Duplicate proof",receiver,List.of("Inspection report"," inspection REPORT ")));
     }
     @Test void validatesFileAndPreventsStrandedTransfers(){
         status(409,()->members.removeMember(org,sender,receiverId));

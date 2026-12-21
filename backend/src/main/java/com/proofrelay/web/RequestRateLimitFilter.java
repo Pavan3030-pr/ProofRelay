@@ -19,8 +19,12 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
  windows.put(key,new Window(minute,old==null?1:old.count()+1));
  return true;
  }
+ static boolean credentialAttempt(HttpServletRequest req){
+ String authorization=req.getHeader("Authorization");
+ return (req.getServletPath().equals("/login") && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
+ }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
- boolean login=req.getServletPath().equals("/login") && req.getMethod().equals("POST");
+ boolean login=credentialAttempt(req);
  boolean api=req.getServletPath().startsWith("/api/") && !req.getServletPath().equals("/api/health");
  if((login||api)&&!allow(req.getRemoteAddr()+":"+login,System.currentTimeMillis()/60000,login?20:300)){
  res.setStatus(429);res.setHeader("Retry-After","60");res.setContentType("application/problem+json");

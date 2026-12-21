@@ -18,6 +18,7 @@ All routes except GET /api/health require authentication. Browser sessions use S
 | POST | /api/organizations/{org}/handovers/{id}/requirements/{requirement}/evidence | Sender; DRAFT or RETURNED; CSRF |
 | POST | /api/organizations/{org}/handovers/{id}/actions | Designated participant; CSRF |
 | GET | /api/organizations/{org}/handovers/{id}/evidence/{evidence} | Authorized record viewer; download |
+| GET | /api/organizations/{org}/handovers/{id}/receipt | Authorized record viewer; acceptance receipt as UTF-8 plain text, only after acceptance |
 
 Create handover request: `{"title":"Pump maintenance","receiver":"receiver@example.test","requirements":["Service report","Inspection photo"]}`.
 
@@ -30,3 +31,5 @@ Detail contains status, owner, version, updatedAt, ordered requirements with evi
 Errors: 400 invalid values, 401 unauthenticated, 403 forbidden, 404 record not visible/not found, 409 stale state / missing evidence / quota / active member removal, 413 file too large, 429 throttled. Requests carry X-Request-ID. The limiter is per instance and per remote address; deployed forwarding and multi-instance policy require separate validation.
 
 Authenticated OpenAPI endpoints: /v3/api-docs and /swagger-ui/index.html. Production must use HTTPS.
+
+The receipt reports the accepted owner, acceptance actor and time, evidence identifiers and SHA-256 digests, and recorded decisions in chronological order. It is an application audit record, not a cryptographically signed certificate.
