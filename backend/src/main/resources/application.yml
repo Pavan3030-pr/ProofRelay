@@ -7,6 +7,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/proofrelay}
     username: ${DATABASE_USER:proofrelay}
     password: ${DATABASE_PASSWORD}
+    hikari:
+      connection-timeout: 5000
+      validation-timeout: 2000
   flyway:
     enabled: true
 server:

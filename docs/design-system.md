@@ -27,3 +27,6 @@ The public surface uses original editorial hierarchy, warm ivory, operational im
 
 ## Evaluation
 The preceding implementation was a subjective 6/10 for visual hierarchy and coherence, despite meaningful real workflows. A high-quality release requires a coherent identity, intuitive actions, realistic states, responsive behavior, keyboard-visible focus, automated accessibility checks, persisted end-to-end workflow checks, and visual inspection of actual screens. Passing tests is necessary but not sufficient for a perfect usability rating; direct user research remains an independent validation step.
+
+## Final polish pass
+The application preserves in-progress handover and standard edits when navigating, sign-out or refreshing. A skip-to-content link and targeted focus on screen transitions improve keyboard navigation. Small-screen checking extends to a 320px viewport. These are specific usability acceptance criteria, not a claim of completed independent human research.

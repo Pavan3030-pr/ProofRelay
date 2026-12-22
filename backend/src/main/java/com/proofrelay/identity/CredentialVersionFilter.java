@@ -16,7 +16,7 @@ final class CredentialVersionFilter extends OncePerRequestFilter {
     CredentialVersionFilter(JdbcTemplate jdbc){this.jdbc=jdbc;}
     private static String path(HttpServletRequest request){return request.getRequestURI().substring(request.getContextPath().length());}
     @Override protected boolean shouldNotFilter(HttpServletRequest request){
-        return path(request).startsWith("/assets/") || path(request).startsWith("/fonts/") || path(request).equals("/api/health");
+        return path(request).startsWith("/assets/") || path(request).startsWith("/fonts/") || path(request).equals("/api/health") || path(request).equals("/api/ready");
     }
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,
             FilterChain chain)throws ServletException,IOException{

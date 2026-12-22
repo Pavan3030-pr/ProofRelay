@@ -65,6 +65,13 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await expect(page.getByRole('dialog',{name:'Discard unsaved draft?'})).toBeVisible();
  await page.getByRole('button',{name:'Keep editing'}).click();
  await expect(page.getByLabel('Handover title')).toHaveValue(title);
+ await page.getByRole('button',{name:'Account security',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Leave this editor?'})).toBeVisible();
+ await page.getByRole('button',{name:'Keep editing'}).click();
+ await expect(page.getByLabel('Handover title')).toHaveValue(title);
+ await expect(page.getByLabel('Proposed receiver email')).toHaveValue(email);
+ await expect(page.getByLabel('Requirement 1',{exact:true})).toHaveValue('Inspection report');
+ expect(await page.evaluate(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})).toBe(true);
  await page.getByRole('button',{name:'+ Add requirement'}).click();
  await page.getByLabel('Requirement 2',{exact:true}).fill('inspection REPORT');
  await page.getByRole('button',{name:'Review draft'}).click();
@@ -75,6 +82,17 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await page.screenshot({path:info.outputPath('draft-review.png'),fullPage:true});
  await page.getByRole('button',{name:'Save handover draft'}).click();
  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
+ expect(await page.evaluate(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})).toBe(false);
+ await page.getByRole('button',{name:'Prepare handover'}).click();
+ await page.getByLabel('Handover title').fill('Discarded temporary work');
+ await page.getByRole('button',{name:'Member directory',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Leave this editor?'})).toBeVisible();
+ await page.getByRole('button',{name:'Leave editor'}).click();
+ await expect(page.getByRole('heading',{name:'Member directory'})).toBeFocused();
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ await page.getByLabel('Search handovers').fill('Discarded temporary work');
+ await expect(page.getByRole('heading',{name:'No matching handovers'})).toBeVisible();
  await page.reload();
  await page.getByRole('button',{name:'Handovers',exact:true}).click();
  await page.getByRole('button',{name:/Needs your action/}).click();
@@ -274,6 +292,24 @@ test('real register searches all pages and maintains queue counts',async({page},
   const response=await page.request.post(base+'/handovers',{headers,data:{title:prefix+' / '+i,receiver:email,requirements:['Inspection report']}});
   expect(response.status()).toBe(201);
  }
+ // Bounded parallel reads of the real packaged HTTP application on an isolated CI database.
+ const durations:number[]=[];
+ for(let round=0;round<3;round++){
+  await Promise.all(Array.from({length:8},async(_,i)=>{
+   const query=new URLSearchParams({queue:'action',status:'DRAFT',search:prefix,page:String(i%2),size:'25',deadline:'ALL'});
+   const start=performance.now();
+   const response=await page.request.get(base+'/handovers/register?'+query);
+   expect(response.status()).toBe(200);
+   const data=await response.json();
+   durations.push(performance.now()-start);
+   expect(data.totalMatches).toBe(27);
+   expect(data.records).toHaveLength(i%2===0?25:2);
+   expect(data.records.every((row:{title:string})=>row.title.startsWith(prefix))).toBe(true);
+  }));
+ }
+ durations.sort((a,b)=>a-b);
+ console.log('PACKAGED_HTTP_REGISTER_SAMPLE requests='+durations.length+' concurrency=8 p95_ms='+Math.round(durations[Math.ceil(durations.length*.95)-1])+' max_ms='+Math.round(durations.at(-1)!));
+ expect(durations.at(-1)!).toBeLessThan(10000);
  await page.getByRole('button',{name:/Needs your action/}).click();
  await page.getByLabel('Search handovers').fill(prefix);
  await expect(page.getByText('Showing 1–25 of 27 matching records',{exact:false})).toBeVisible();
@@ -430,6 +466,11 @@ test('team standard persists, populates required evidence and survives archival'
  await page.getByLabel('Checklist item 1',{exact:true}).fill('Maintenance report');
  await page.getByRole('button',{name:'Add checklist item'}).click();
  await page.getByLabel('Checklist item 2',{exact:true}).fill('Pressure reading');
+ await page.getByRole('button',{name:'Handovers',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Leave this editor?'})).toBeVisible();
+ await page.getByRole('button',{name:'Keep editing'}).click();
+ await expect(page.getByLabel('Standard name')).toHaveValue(name);
+ await expect(page.getByLabel('Checklist item 2',{exact:true})).toHaveValue('Pressure reading');
  await page.getByRole('button',{name:'Publish standard'}).click();
  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('standards-desktop.png'),fullPage:true});
@@ -481,4 +522,35 @@ for(const width of [390,1440])test('sign-in design and accessibility '+width,asy
  await page.evaluate(()=>document.fonts.ready);
  await page.screenshot({path:info.outputPath('sign-in-'+width+'.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+
+test('production package security, readiness and keyboard navigation at 320px',async({page},info)=>{
+ await page.setViewportSize({width:320,height:800});
+ const violations:string[]=[];
+ page.on('console',message=>{if(message.type()==='error'&&/content security policy/i.test(message.text()))violations.push(message.text())});
+ const response=await page.goto('http://localhost:5173/');
+ expect(response?.status()).toBe(200);
+ const headers=response!.headers();
+ expect(headers['content-security-policy']).toContain("script-src 'self'");
+ expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+ expect(headers['content-security-policy']).not.toContain("'unsafe-eval'");
+ expect(headers['x-content-type-options']).toBe('nosniff');
+ expect(headers['referrer-policy']).toBe('no-referrer');
+ expect(headers['permissions-policy']).toContain('camera=()');
+ const ready=await page.request.get('http://localhost:5173/api/ready');
+ expect(ready.status()).toBe(200);
+ expect(await ready.json()).toEqual({status:'UP'});
+ await expect(page.getByRole('heading',{name:/Work done/})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.keyboard.press('Tab');
+ await expect(page.getByRole('link',{name:'Skip to content'})).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#primary-content')).toBeFocused();
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+ await page.screenshot({path:info.outputPath('landing-320.png'),fullPage:true});
+ await page.goto('http://localhost:5173/login');
+ await expect(page.getByLabel('Work email')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(violations).toEqual([]);
 });

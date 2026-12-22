@@ -48,6 +48,49 @@ class ConcurrentDecisionIntegrationTest {
             }
         }finally{pool.shutdownNow();}
     }
+    @Test void concurrentRegistryReadsRemainScopedAndComplete() throws Exception {
+        String id=UUID.randomUUID().toString(),password="ci-load-fixture-password";
+        String admin=id+"-admin@example.test",member=id+"-member@example.test",other=id+"-other@example.test",outside=id+"-outside@example.test";
+        UUID org=provisioning.createOrganization("Register load fixture",admin,password);
+        membership.createMember(org,admin,member,password,"TECHNICIAN");
+        membership.createMember(org,admin,other,password,"TECHNICIAN");
+        provisioning.createOrganization("Separate tenant fixture",outside,password);
+        for(int i=0;i<240;i++){
+            drafts.create(org,admin,"Load fixture "+i,i<180?member:other,List.of("Inspection report"));
+        }
+        assertEquals(240,drafts.register(org,admin,"all","DRAFT","Load fixture",0,25).totalMatches());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->drafts.register(org,outside,"all","ALL","",0,25));
+        var durations=new ConcurrentLinkedQueue<Long>();
+        var start=new CountDownLatch(1);
+        var executor=Executors.newFixedThreadPool(8);
+        try {
+            var jobs=new ArrayList<Future<?>>();
+            for(int worker=0;worker<8;worker++){
+                final int page=worker;
+                jobs.add(executor.submit(()->{
+                    assertTrue(start.await(5,TimeUnit.SECONDS));
+                    for(int attempt=0;attempt<6;attempt++){
+                        long time=System.nanoTime();
+                        var result=drafts.register(org,member,"all","DRAFT","Load fixture",page,25);
+                        durations.add(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-time));
+                        assertEquals(180,result.totalMatches());
+                        assertEquals(180,result.counts().all());
+                        assertEquals(page==7?5:25,result.records().size());
+                        assertTrue(result.records().stream().allMatch(row->row.receiver().equals(member)));
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for(var job:jobs)job.get(30,TimeUnit.SECONDS);
+            var measured=durations.stream().sorted().toList();
+            assertEquals(48,measured.size());
+            long p95=measured.get((int)Math.ceil(measured.size()*.95)-1);
+            System.out.printf("POSTGRES_REGISTER_SAMPLE fixtures=240 visible=180 reads=%d concurrency=8 p95_ms=%d max_ms=%d%n",measured.size(),p95,measured.getLast());
+            assertTrue(measured.getLast()<10000,"A bounded isolated register request exceeded ten seconds");
+        }finally{executor.shutdownNow();}
+    }
+
     private int decide(CyclicBarrier start,UUID org,UUID id,String actor,String action,String reason) throws Exception {
         start.await(5,TimeUnit.SECONDS);
         try{workflow.act(org,id,actor,2,action,reason);return 200;}

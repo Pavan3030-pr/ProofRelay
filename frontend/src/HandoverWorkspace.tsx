@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {HandoverDetail} from './HandoverDetail';
 import {HandoverDraft} from './HandoverDraft';
 import {Deadline,deadlineLabels} from './deadline';
+import {useScreenFocus,type EditState} from './navigation';
 import {ApiError,exportRegister,request,type Session} from './api';
 
 type Queue='all'|'action'|'waiting'|'closed';
@@ -10,7 +11,7 @@ type RegisterPage={records:RecordSummary[];counts:Record<Queue,number>&{overdue:
 const labels:Record<string,string>={DRAFT:'Draft',OFFERED:'Awaiting acceptance',ACCEPTED:'Accepted',RETURNED:'Returned for correction',CANCELLED:'Cancelled'};
 const queues:{key:Queue;label:string}[]=[{key:'all',label:'All handovers'},{key:'action',label:'Needs your action'},{key:'waiting',label:'Waiting on others'},{key:'closed',label:'Closed'}];
 
-export function HandoverWorkspace({organization,user}:{organization:string;user:Session}){
+export function HandoverWorkspace({organization,user,onEditState}:{organization:string;user:Session;onEditState:(state:EditState)=>void}){
  const [draft,setDraft]=useState(false),[selectedRecord,setSelectedRecord]=useState<string|null>(null);
  const [result,setResult]=useState<RegisterPage|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState('ALL'),[deadline,setDeadline]=useState('ALL'),[search,setSearch]=useState(''),[retry,setRetry]=useState(0),[queue,setQueue]=useState<Queue>('all'),[page,setPage]=useState(0);
  const [expired,setExpired]=useState(false),[exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
@@ -29,11 +30,12 @@ export function HandoverWorkspace({organization,user}:{organization:string;user:
  const reset=()=>{setSearch('');setFilter('ALL');setDeadline('ALL');setQueue('all');setPage(0)};
  const records=result?.records??[];
  const pages=Math.max(1,Math.ceil((result?.totalMatches??0)/(result?.size??25)));
- return <section className="handover-content">
+ const screen=useScreenFocus<HTMLElement>(draft?'draft':selectedRecord??'register');
+ return <section className="handover-content" ref={screen} tabIndex={-1}>
   <p className="breadcrumb">Workspace / Operations{selectedRecord?" / Transfer record":draft?" / Prepare handover":""}</p>
   {!draft&&!selectedRecord&&<div className="handover-heading"><div><h1>Handovers</h1><p>Track evidence readiness and who owns each transfer.</p></div><button className="primary" onClick={()=>setDraft(true)}>Prepare handover</button></div>}
   {(selectedRecord||draft)&&<h1 className="sr-only">{selectedRecord?"Handover record":"Handover preparation"}</h1>}
-  {selectedRecord?<HandoverDetail key={selectedRecord} organization={organization} id={selectedRecord} user={user} onClose={()=>{setSelectedRecord(null);setRetry(n=>n+1)}}/>:draft?<HandoverDraft organization={organization} user={user} onClose={()=>setDraft(false)} onSaved={()=>{setDraft(false);reset();setRetry(n=>n+1)}}/>:<>
+  {selectedRecord?<HandoverDetail key={selectedRecord} organization={organization} id={selectedRecord} user={user} onClose={()=>{setSelectedRecord(null);setRetry(n=>n+1)}}/>:draft?<HandoverDraft organization={organization} user={user} onEditState={onEditState} onClose={()=>setDraft(false)} onSaved={()=>{setDraft(false);reset();setRetry(n=>n+1)}}/>:<>
    {result&&!error&&<div className="queue-overview" role="group" aria-label="Filter organization handovers">{queues.map(q=><button key={q.key} className="queue-item" aria-pressed={queue===q.key} onClick={()=>{setQueue(q.key);setFilter('ALL');setDeadline('ALL');setPage(0)}}><span>{q.label}</span><strong>{result.counts[q.key]}</strong></button>)}</div>}
    {result&&!error&&result.counts.overdue>0&&<div className="deadline-alert"><strong>{result.counts.overdue} overdue {result.counts.overdue===1?'handover':'handovers'}</strong><span>Ownership stays with the sender until acceptance.</span><button onClick={()=>{setQueue('all');setFilter('ALL');setDeadline('OVERDUE');setSearch('');setPage(0)}}>View overdue</button></div>}
    <div className="register-toolbar"><label>Search handovers<input type="search" maxLength={160} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Title, site or participant"/></label><label>Status<select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}><option value="ALL">All statuses</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>Acceptance target<select value={deadline} onChange={e=>{setDeadline(e.target.value);setPage(0)}}><option value="ALL">Any target</option>{Object.entries(deadlineLabels).filter(([value])=>value!=='CANCELLED').map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className="register-refresh" type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>Refresh register</button></div>

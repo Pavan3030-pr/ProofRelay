@@ -26,7 +26,7 @@ function TransferIllustration(){return <figure className="hero-visual" aria-labe
  </div>
  <figcaption className="hero-caption"><span className="hero-caption-dot" aria-hidden="true"/> A handover only changes hands when the receiver accepts.</figcaption>
  </figure>}
-export function Landing(){return <div className="relay-home">
+export function Landing(){return <div className="relay-home" id="primary-content" tabIndex={-1}>
  <section className="relay-hero">
   <div className="relay-hero-copy">
    <p className="relay-audience">For maintenance and operations teams</p>

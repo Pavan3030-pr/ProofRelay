@@ -33,27 +33,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: mvn -B -f backend/pom.xml package -DskipTests
+      - working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - working-directory: frontend
+        run: npm run build
       - run: |
-          java -jar backend/target/proofrelay-0.1.0-SNAPSHOT.jar > /tmp/proofrelay-backend.log 2>&1 &
+          mkdir -p backend/src/main/resources/static
+          cp -R frontend/dist/. backend/src/main/resources/static/
+          mvn -B -f backend/pom.xml package -DskipTests
+      - run: |
+          PORT=5173 java -jar backend/target/proofrelay-0.1.0-SNAPSHOT.jar > /tmp/proofrelay-backend.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/api/health; then exit 0; fi
+            if curl -fsS http://localhost:5173/api/ready; then exit 0; fi
             sleep 2
           done
           cat /tmp/proofrelay-backend.log
           exit 1
       - working-directory: frontend
-        run: npm ci --no-audit --no-fund
-      - working-directory: frontend
         run: npx playwright install --with-deps chromium
       - working-directory: frontend
-        run: |
-          npm run dev -- --host localhost > /tmp/proofrelay-frontend.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:5173; then break; fi
-            sleep 2
-          done
-          npm run test:e2e
+        run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:

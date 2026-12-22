@@ -1,9 +1,10 @@
 import {request,ApiError,type Session} from './api';
 import {useEffect,useState} from 'react';
 import {deadlineTime} from './deadline';
+import {useEditState,useScreenFocus,type EditState} from './navigation';
 import {standardsPath,type EvidenceStandard} from './HandoverStandards';
 
-export function HandoverDraft({onClose,onSaved,organization,user}:{onClose:()=>void;onSaved:()=>void;organization:string;user:Session}){
+export function HandoverDraft({onClose,onSaved,organization,user,onEditState}:{onClose:()=>void;onSaved:()=>void;organization:string;user:Session;onEditState:(state:EditState)=>void}){
  const [participants,setParticipants]=useState<{email:string}[]>([]),[participantsLoading,setParticipantsLoading]=useState(true),[participantsError,setParticipantsError]=useState(false);
  const [standards,setStandards]=useState<EvidenceStandard[]>([]),[standardsLoading,setStandardsLoading]=useState(true),[standardsError,setStandardsError]=useState(''),[standardId,setStandardId]=useState(''),[standardsRetry,setStandardsRetry]=useState(0);
  useEffect(()=>{let live=true;request<{email:string}[]>('/api/organizations/'+encodeURIComponent(organization)+'/participants').then(list=>{if(live)setParticipants(list)}).catch(()=>{if(live)setParticipantsError(true)}).finally(()=>{if(live)setParticipantsLoading(false)});return()=>{live=false}},[organization]);
@@ -16,7 +17,9 @@ export function HandoverDraft({onClose,onSaved,organization,user}:{onClose:()=>v
  const standard=standards.find(t=>t.id===standardId),baseline=standard?.requirements??[],combined=[...baseline,...requirements.map(r=>r.text.trim())];
  function selectStandard(id:string){setStandardId(id);setRequirements(old=>{const populated=old.filter(r=>r.text.trim());return id?populated:(populated.length?populated:[{id:1,text:''}])});setError('')}
  const hasChanges=!!(title.trim()||site.trim()||context.trim()||receiver.trim()||target||standardId||requirements.some(r=>r.text.trim()));
- return <div className="draft-panel">
+ useEditState(saving?'saving':uncertain?'uncertain':hasChanges?'dirty':'clean',onEditState);
+ const screen=useScreenFocus<HTMLDivElement>(review?'review':'prepare');
+ return <div className="draft-panel" ref={screen}>
   <div className="draft-top"><div><p className="eyebrow">Prepare / Review</p><h2>{review?'Review your draft':'Prepare a handover'}</h2></div><button disabled={saving} onClick={()=>hasChanges&&!uncertain?setDiscard(true):onClose()}>Close draft</button></div>
   <p className="draft-note">Saving creates a draft in your organization. Responsibility remains with you until acceptance.</p>
   {review?<div className="draft-review"><h3>{title}</h3><p>Proposed receiver: {receiver}</p><p>Acceptance target: {target?deadlineTime(new Date(target).toISOString()):'Not scheduled'}</p>{site&&<p>Site or asset: {site}</p>}{context&&<div><h4>Work context</h4><p className="work-context-copy">{context}</p></div>}{standard&&<p>Evidence standard: <strong>{standard.name}</strong> (required items included)</p>}<h4>Evidence required</h4><ol>{combined.map((r,i)=><li key={i}>{r}</li>)}</ol><button disabled={saving||uncertain} onClick={()=>setReview(false)}>Edit draft</button> <button className="primary" disabled={saving||uncertain} onClick={async()=>{
