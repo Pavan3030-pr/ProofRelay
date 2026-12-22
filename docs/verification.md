@@ -59,3 +59,19 @@ The test suite does not establish an enterprise SLA, independent penetration tes
 ### Production release verification
 
 On 22 December 2026 (IST), Render deploy `dep-dcl1sfegekts73c31c70` became live with application commit `36960d4`. The [public health endpoint](https://proofrelay.onrender.com/api/health) returned `{"status":"UP","phase":"workflow"}`. A fresh public browser exercised offer → correction (0/2 current evidence) → reattach → accept (receiver becomes current owner, receipt offered). A read-only database check confirmed Flyway versions 1–5 succeeded and the previously accepted synthetic record remained revision 6 with seven events and two evidence revisions. No error-level application logs were returned for the deployment verification window. The new authenticated deadline and password features were exercised by the passing real-PostgreSQL browser suite, not by modifying production credentials or adding production fixture handovers. No customer data was used.
+
+## Release: account recovery and operational reporting (22 December 2026)
+
+Application source: [`0ce6d02`](https://github.com/Pavan3030-pr/ProofRelay/commit/0ce6d02cda07794dbe5a41a2554c23cde72b411a).
+
+| Gate | Verified result |
+|---|---|
+| [Foundation CI](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985061) | 25 backend tests, no failures or skips, production frontend build |
+| [Browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985193) | 17 passed, real PostgreSQL, authenticated recovery and file download; axe and responsive checks on covered screens |
+| [Dependency security](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997984976) | Passed after retrying a Maven Central HTTP 429 transient failure |
+
+New coverage: forbidden cross-tenant or non-admin recovery; current administrator password and CSRF; expired temporary credential; old session invalidation; forced member password change; real user sign-in with replacement password. The export includes all matching authorized rows, neutralizes spreadsheet formula prefixes, and rejects a 5,001-record matching scope rather than truncating it. The browser test downloads the full 27 matching records from page 2.
+
+A browser regression initially caught a stale administrator member directory when a member was added in another session. The fix refreshes the directory when opened and adds an explicit refresh control; the complete suite passed afterward. Verified screenshots from the passing run: [mobile recovery dialog](screenshots/member-recovery-mobile.png), [recovery history](screenshots/recovery-history.png), and [CSV export](screenshots/register-export.png). All use synthetic accounts, and no passwords are shown.
+
+**Production release:** Render deploy `dep-dcl27es0916s73ch3isg` became live at 12:47 PM IST on 22 December 2026 at the exact tested source commit. The public health endpoint returned UP. In a fresh cloud browser, the synthetic preview successfully offered two attachments, requested correction (clearing current evidence), reattached both and accepted; responsibility transferred to Site operations and the receipt became available. A read-only Neon check confirmed Flyway versions 1–6 succeeded and the existing synthetic accepted record preserved revision 6, seven events and two evidence revisions. Render returned no error-level application logs during the checked deployment window. Authenticated recovery and report export were independently exercised in the real-PostgreSQL CI suite, not by changing live account credentials. Free-host cold starts, independent security review, disaster recovery, enterprise load/SLA and external malware detection remain outside the verified scope.

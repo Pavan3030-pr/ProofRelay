@@ -10,7 +10,7 @@ The live workspace is access-controlled. Judges can try the [interactive public 
 
 ## Product workflow
 
-1. An administrator provisions an organization and team members. If a member loses access, an administrator can issue a single-use-by-change temporary password that expires after 24 hours; the member must replace it before accessing the workspace. Recovery events are recorded.
+1. An administrator provisions an organization and team members. If a member loses access, an administrator can issue a temporary password that expires after 24 hours; the member must replace it before accessing the workspace. Recovery events are recorded.
 2. A sender creates a handover with a named receiver, optional acceptance target and ordered evidence requirements.
 3. The sender attaches actual files. The server computes SHA-256 and stores immutable evidence revisions in PostgreSQL.
 4. The sender offers the complete record; the original owner retains responsibility.
@@ -21,7 +21,7 @@ The public landing illustration and guided preview are explicitly synthetic; the
 
 ## Product screenshots
 
-All captures below come from the passing [browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661) on real PostgreSQL with synthetic test accounts and records.
+The original product captures below come from the passing [browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661) on real PostgreSQL with synthetic test accounts and records.
 
 ![Interactive public preview after successful handover](docs/screenshots/public-preview.png)
 
@@ -31,7 +31,9 @@ All captures below come from the passing [browser acceptance run](https://github
 
 [Full landing page](docs/screenshots/landing.png) · [Accepted transfer and audit history](docs/screenshots/accepted-transfer.png) · [Mobile register](docs/screenshots/register-mobile.png) · [Mobile interactive preview](docs/screenshots/public-preview-mobile.png).
 
-**Release gates:** [22 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141740) · [16 browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141734). See the [verification report](docs/verification.md) for tested behavior and limitations.
+Latest screenshots from the passing release browser workflow: [Filtered CSV export on page 2](docs/screenshots/register-export.png) · [Administrator recovery history](docs/screenshots/recovery-history.png) · [Mobile recovery dialog](docs/screenshots/member-recovery-mobile.png).
+
+**Latest release gates:** [25 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985061) · [17 browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985193) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997984976). See the [verification report](docs/verification.md) for tested behavior and limitations.
 
 ## Architecture
 
