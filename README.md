@@ -21,19 +21,21 @@ The public landing illustration and guided preview are explicitly synthetic; the
 
 ## Product screenshots
 
-The original product captures below come from the passing [browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661) on real PostgreSQL with synthetic test accounts and records.
+The complete product redesign is captured below from the passing [real PostgreSQL browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868), using synthetic test accounts and records — not mockups. The [full screenshot and test report artifact](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868/artifacts/17549198170) contains desktop, tablet, mobile and workflow states.
 
-![Interactive public preview after successful handover](docs/screenshots/public-preview.png)
+![ProofRelay redesigned landing page](docs/screenshots/redesign/landing.webp)
 
-| Deadline-filtered register | Account security |
+| Signed-in handover register | Evidence standards |
 |---|---|
-| ![Deadline-filtered register](docs/screenshots/register.png) | ![Account security](docs/screenshots/account-security.png) |
+| ![Operational register](docs/screenshots/redesign/register.webp) | ![Evidence standards](docs/screenshots/redesign/standards.webp) |
 
-[Full landing page](docs/screenshots/landing.png) · [Accepted transfer and audit history](docs/screenshots/accepted-transfer.png) · [Mobile register](docs/screenshots/register-mobile.png) · [Mobile interactive preview](docs/screenshots/public-preview-mobile.png).
+| Accepted transfer and audit history | Sign-in |
+|---|---|
+| ![Accepted ownership transfer](docs/screenshots/redesign/accepted-transfer.webp) | ![ProofRelay sign-in](docs/screenshots/redesign/sign-in.webp) |
 
-Latest screenshots from the passing release browser workflow: [Filtered CSV export on page 2](docs/screenshots/register-export.png) · [Administrator recovery history](docs/screenshots/recovery-history.png) · [Mobile recovery dialog](docs/screenshots/member-recovery-mobile.png).
+Explore additional authentic captures: [Interactive preview](docs/screenshots/redesign/interactive-preview.webp) · [Member directory](docs/screenshots/redesign/members.webp) · [Account security](docs/screenshots/redesign/account-security.webp) · [Mobile register](docs/screenshots/redesign/register-mobile.webp) · [Mobile preparation](docs/screenshots/redesign/prepare-mobile.webp) · [Mobile accepted transfer](docs/screenshots/redesign/accepted-mobile.webp) · [Mobile recovery dialog](docs/screenshots/redesign/recovery-mobile.webp).
 
-**Latest release gates:** [25 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985061) · [17 browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997985193) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50997984976). See the [verification report](docs/verification.md) for tested behavior and limitations.
+**Latest release gates:** [27 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578676) · [20 browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578546). Exact deployed source: [a800253](https://github.com/Pavan3030-pr/ProofRelay/commit/a800253f6014f2c8ee8f317d71305f29df8f7c76). See the [design system](docs/design-system.md) and [verification report](docs/verification.md).
 
 ## Architecture
 
