@@ -33,3 +33,29 @@ Release tested: [`a93626c`](https://github.com/Pavan3030-pr/ProofRelay/commit/a9
 | Responsive/accessibility | 390, 768 and 1440px layout and automated axe assertions passed; [browser screenshots and full report](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50908035733/artifacts/17484641889) |
 
 Inspection of actual browser captures confirmed a readable landing page, role-specific recent-record queue, mobile register and corrected direction of the accepted transfer. The human-readable acceptance receipt is constructed server-side from an authorized, consistent database snapshot. The full previous production flow was exercised with synthetic data; these additional changes were tested against an isolated real PostgreSQL browser runner, not by exposing a shared production administrator password. Public signup and judge hands-on credentials are separate access decisions. Free-tier idle spin-down, no enterprise SLA and scope limits remain.
+
+## Senior engineering release audit — 22 December 2026 (IST)
+
+Application source commit: [`36960d4`](https://github.com/Pavan3030-pr/ProofRelay/commit/36960d41b9b495e5b8196dd5314cfd9e1e2010f6).
+
+| Gate | Verified outcome |
+|---|---|
+| [Foundation CI](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141740) | 22 backend tests; zero failures, errors and skips; Java 21 / real PostgreSQL and production frontend build passed |
+| [Browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661) | 16 scenarios passed in 31.6 seconds |
+| [Browser report and screenshots](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141661/artifacts/17520495352) | Landing, full synthetic preview, persisted records, receipt, deadline register, mobile and account security |
+| [Dependency security](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/50994141734) | Backend and frontend jobs passed |
+| Register correctness | 106 authorized records, stable paging, literal case-insensitive search, full-scope counts, participant/tenant isolation, invalid inputs and empty results verified |
+| Credential lifecycle | Current-password verification, CSRF, incorrect password rejection, change and revocation of two old sessions verified with real HTTP and browser sessions |
+| Acceptance target | Future target persists; overdue retains sender ownership, accepted-late removes it from overdue queue, receipt includes target outcome; unauthorised user cannot see the record |
+| Guided public preview | Attach, offer, return, reattach, accept, receipt download/reset; no HTTP mutation requests; desktop, tablet and mobile checks |
+| Accessibility | Automated WCAG 2.x A/AA axe checks and 390/768/1440px layout assertions passed for covered screens; captures reviewed visually |
+
+Earlier public release [`4f628cd`](https://github.com/Pavan3030-pr/ProofRelay/commit/4f628cd1c2f2bdeefaa9c63f5efd3c700b1c3736) was deployed and tested in a fresh public browser. The sample moved from draft to offered to returned, showed no attached current proof, then accepted with the receiver as owner. The production database retained the prior synthetic accepted handover (revision 6, seven events, two evidence revisions) after migration v4. No production password was exposed or changed for this audit.
+
+The browser suite found an actual lost confirmation on the first password-change iteration and an incorrectly targeted select control. The corrected release passed both new browser scenarios and the entire regression suite. Public preview is synthetic, not a substitute for the authenticated real PostgreSQL browser tests. No paid infrastructure or AI dependency added.
+
+The test suite does not establish an enterprise SLA, independent penetration test, stress-test throughput, disaster recovery, automated password recovery or external malware scanning. Those are explicit product boundaries, not claimed functionality.
+
+### Production release verification
+
+On 22 December 2026 (IST), Render deploy `dep-dcl1sfegekts73c31c70` became live with application commit `36960d4`. The [public health endpoint](https://proofrelay.onrender.com/api/health) returned `{"status":"UP","phase":"workflow"}`. A fresh public browser exercised offer → correction (0/2 current evidence) → reattach → accept (receiver becomes current owner, receipt offered). A read-only database check confirmed Flyway versions 1–5 succeeded and the previously accepted synthetic record remained revision 6 with seven events and two evidence revisions. No error-level application logs were returned for the deployment verification window. The new authenticated deadline and password features were exercised by the passing real-PostgreSQL browser suite, not by modifying production credentials or adding production fixture handovers. No customer data was used.
