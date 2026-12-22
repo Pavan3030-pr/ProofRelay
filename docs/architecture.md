@@ -48,3 +48,5 @@ Tenant membership checked for all operations, and record access limited to parti
 - Free demo hosting is not production capacity: cold starts, storage and compute limits, per-instance session/rate limiting, malware scanning and backups require review before customer production usage.
 
 The unauthenticated guided preview is a client-only synthetic exercise. Its state is held in memory, no personal input is collected, no live mutation is sent, and its receipt is marked as a sample. The authenticated workflow remains the authoritative Java/PostgreSQL implementation.
+
+Acceptance targets are stored as PostgreSQL timestamps with time zone and evaluated against server time; they never trigger ownership changes. A persisted account credential generation invalidates previously authenticated sessions after password changes, including across future app instances. Both schema additions are nullable/defaulted and non-destructive.

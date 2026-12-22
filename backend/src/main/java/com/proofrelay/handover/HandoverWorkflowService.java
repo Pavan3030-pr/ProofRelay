@@ -27,10 +27,10 @@ public class HandoverWorkflowService {
     public record Requirement(UUID id, String description, Evidence evidence) {}
     public record Event(long sequence, String actor, String action, String detail, OffsetDateTime at, UUID evidenceId) {}
     public record Detail(UUID id, String title, String sender, String receiver, String status, String owner,
-                         long version, OffsetDateTime updatedAt, List<Requirement> requirements, List<Event> events) {}
+                         long version, OffsetDateTime updatedAt, OffsetDateTime acceptanceTarget, String deadlineState, List<Requirement> requirements, List<Event> events) {}
     public record Download(String filename, byte[] content, String digest) {}
     private record Row(UUID id, String title, UUID senderId, UUID receiverId, String sender, String receiver,
-                       Handover.Status status, long version, OffsetDateTime updatedAt) {}
+                       Handover.Status status, long version, OffsetDateTime updatedAt, OffsetDateTime acceptanceTarget) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Detail detail(UUID org, UUID id, String actor) {
@@ -112,7 +112,9 @@ public class HandoverWorkflowService {
                 .append("\nStatus: ACCEPTED\nPrevious owner: ").append(oneLine(record.sender()))
                 .append("\nCurrent owner: ").append(oneLine(record.owner()))
                 .append("\nAccepted by: ").append(oneLine(acceptance.actor()))
-                .append("\nAccepted at: ").append(acceptance.at()).append("\n\nACCEPTED EVIDENCE\n");
+                .append("\nAccepted at: ").append(acceptance.at());
+        if(record.acceptanceTarget()!=null)out.append("\nAcceptance target: ").append(record.acceptanceTarget()).append("\nTarget outcome: ").append(record.deadlineState());
+        out.append("\n\nACCEPTED EVIDENCE\n");
         int number=0;
         for (Requirement requirement : record.requirements()) {
             Evidence evidence=requirement.evidence();
@@ -157,13 +159,13 @@ public class HandoverWorkflowService {
 
     private Row load(UUID org, UUID id, String actor, String role, boolean lock) {
         String sql = """
-            select h.id,h.title,h.sender_id,h.receiver_id,s.email,r.email,h.status,h.version,h.updated_at
+            select h.id,h.title,h.sender_id,h.receiver_id,s.email,r.email,h.status,h.version,h.updated_at,h.acceptance_target
             from handover_record h join account s on s.id=h.sender_id join account r on r.id=h.receiver_id
             where h.organization_id=? and h.id=? and (?='ADMIN' or s.email=? or r.email=?)
             """ + (lock ? " for update of h" : "");
         return jdbc.query(sql,(rs,n)->new Row(rs.getObject(1,UUID.class),rs.getString(2),rs.getObject(3,UUID.class),
                 rs.getObject(4,UUID.class),rs.getString(5),rs.getString(6),Handover.Status.valueOf(rs.getString(7)),
-                rs.getLong(8),rs.getObject(9,OffsetDateTime.class)),org,id,role,actor,actor)
+                rs.getLong(8),rs.getObject(9,OffsetDateTime.class),rs.getObject(10,OffsetDateTime.class)),org,id,role,actor,actor)
             .stream().findFirst().orElseThrow(() -> problem(HttpStatus.NOT_FOUND,"Handover not found."));
     }
 
@@ -184,7 +186,16 @@ public class HandoverWorkflowService {
             join account a on a.id=e.actor_id where e.handover_id=? order by e.seq desc
             """,(rs,n)->new Event(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,OffsetDateTime.class),rs.getObject(6,UUID.class)),row.id());
         return new Detail(row.id(),row.title(),row.sender(),row.receiver(),row.status().name(),
-                row.status()==Handover.Status.ACCEPTED?row.receiver():row.sender(),row.version(),row.updatedAt(),requirements,events);
+                row.status()==Handover.Status.ACCEPTED?row.receiver():row.sender(),row.version(),row.updatedAt(),row.acceptanceTarget(),deadlineState(row),requirements,events);
+    }
+
+    private static String deadlineState(Row row) {
+        var target=row.acceptanceTarget();
+        if(target==null)return "NONE";
+        if(row.status()==Handover.Status.CANCELLED)return "CANCELLED";
+        if(row.status()==Handover.Status.ACCEPTED)return row.updatedAt().isAfter(target)?"MISSED":"MET";
+        var now=OffsetDateTime.now();
+        return target.isBefore(now)?"OVERDUE":target.isAfter(now.plusHours(24))?"ON_TRACK":"DUE_SOON";
     }
 
     private Handover domain(Row row, List<Requirement> requirements) {

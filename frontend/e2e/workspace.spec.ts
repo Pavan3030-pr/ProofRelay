@@ -282,3 +282,72 @@ test('real register searches all pages and maintains queue counts',async({page},
  await expect(page.getByText('Showing 1–1 of 1 matching records',{exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:prefix+' / 0',exact:true})).toBeVisible();
 });
+
+test('account security changes password and revokes another browser session',async({page,browser},info)=>{
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ const session=await (await page.request.get('http://localhost:5173/api/session')).json();
+ const org=(await (await page.request.get('http://localhost:5173/api/organizations')).json())[0].organizationId;
+ const email='credentials-'+Date.now()+'@example.test',old='ci-member-initial-password-123',replacement='ci-member-replacement-456';
+ expect((await page.request.post('http://localhost:5173/api/organizations/'+org+'/members',{headers:{[session.csrfHeader]:session.csrfToken},data:{email,password:old,role:'TECHNICIAN'}})).status()).toBe(201);
+ const first=await browser.newContext(),second=await browser.newContext();
+ try{
+  const a=await first.newPage(),b=await second.newPage();
+  const signin=async(p:typeof a,password:string)=>{
+   await p.goto('http://localhost:5173/login');await p.getByLabel('Work email').fill(email);await p.getByLabel('Password',{exact:true}).fill(password);await p.getByRole('button',{name:'Sign in',exact:true}).click();await expect(p.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+  };
+  await signin(a,old);await signin(b,old);
+  await a.getByRole('button',{name:'Account security'}).click();
+  await expect(a.getByRole('heading',{name:'Account security'})).toBeVisible();
+  await a.setViewportSize({width:390,height:900});
+  expect(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page:a}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+  await a.screenshot({path:info.outputPath('account-security-mobile.png'),fullPage:true});
+  await a.setViewportSize({width:1440,height:900});
+  await a.screenshot({path:info.outputPath('account-security.png'),fullPage:true});
+  await a.getByLabel('Current password',{exact:true}).fill(old);
+  await a.getByLabel('New password',{exact:true}).fill(replacement);
+  await a.getByLabel('Confirm new password',{exact:true}).fill('ci-nonmatching-password');
+  await a.getByRole('button',{name:'Change password',exact:true}).click();
+  await expect(a.getByRole('alert')).toContainText('do not match');
+  await a.getByLabel('Confirm new password',{exact:true}).fill(replacement);
+  await a.getByRole('button',{name:'Change password',exact:true}).click();
+  await expect(a.getByText('Password changed. Sign in using your new password.')).toBeVisible();
+  expect((await b.request.get('http://localhost:5173/api/session')).status()).toBe(401);
+  await signin(a,replacement);
+ }finally{await first.close();await second.close()}
+});
+
+test('acceptance target persists and supports deadline filtering',async({page},info)=>{
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ const session=await (await page.request.get('http://localhost:5173/api/session')).json();
+ const org=(await (await page.request.get('http://localhost:5173/api/organizations')).json())[0].organizationId;
+ const email='target-'+Date.now()+'@example.test';
+ expect((await page.request.post('http://localhost:5173/api/organizations/'+org+'/members',{headers:{[session.csrfHeader]:session.csrfToken},data:{email,password:'ci-target-member-password',role:'TECHNICIAN'}})).status()).toBe(201);
+ const title='Scheduled maintenance '+Date.now();
+ await page.getByRole('button',{name:'Prepare handover'}).click();
+ await page.getByLabel('Handover title').fill(title);
+ await page.getByLabel('Proposed receiver email').fill(email);
+ // The runner uses UTC; enter a local date 2 hours in the future.
+ const target=new Date(Date.now()+2*60*60*1000); const local=new Date(target.getTime()-target.getTimezoneOffset()*60*1000).toISOString().slice(0,16);
+ await page.getByLabel('Acceptance target (optional)').fill(local);
+ await page.getByLabel('Requirement 1').fill('Maintenance inspection');
+ await page.getByRole('button',{name:'Review draft'}).click();
+ await expect(page.getByText('Acceptance target:',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Save handover draft'}).click();
+ await page.getByLabel('Search handovers').fill(title);
+ await page.getByLabel('Acceptance target',{exact:true}).selectOption('DUE_SOON');
+ await expect(page.getByRole('row').filter({hasText:title})).toContainText('Due within 24 hours');
+ await page.screenshot({path:info.outputPath('scheduled-register.png'),fullPage:true});
+ await page.getByRole('button',{name:title,exact:true}).click();
+ await expect(page.locator('.detail-target')).toContainText('Due within 24 hours');
+ await expect(page.locator('.ownership-strip')).toContainText('admin@example.test');
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+});

@@ -1,6 +1,7 @@
 package com.proofrelay.handover;
 
 import java.security.Principal;
+import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -13,11 +14,11 @@ public class HandoverController {
     private final HandoverQueryService service;
     private final HandoverWorkflowService workflow;
     public HandoverController(HandoverQueryService service,HandoverWorkflowService workflow){this.service=service;this.workflow=workflow;}
-    public record Draft(String title,String receiver,List<String> requirements){}
+    public record Draft(String title,String receiver,List<String> requirements,OffsetDateTime acceptanceTarget){}
     public record Action(Long version,String action,String reason){}
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public Map<String,UUID> create(@PathVariable("organization") UUID organization,Principal principal,@RequestBody Draft draft){
-        return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements()));
+        return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements(),draft.acceptanceTarget()));
     }
     @GetMapping public List<HandoverQueryService.Summary> list(@PathVariable("organization") UUID organization,Principal principal){
         return service.list(organization,principal.getName());
@@ -26,8 +27,8 @@ public class HandoverController {
     public HandoverQueryService.RegisterPage register(@PathVariable("organization") UUID org,Principal principal,
             @RequestParam(defaultValue="all") String queue,@RequestParam(defaultValue="ALL") String status,
             @RequestParam(defaultValue="") String search,@RequestParam(defaultValue="0") int page,
-            @RequestParam(defaultValue="25") int size){
-        return service.register(org,principal.getName(),queue,status,search,page,size);
+            @RequestParam(defaultValue="25") int size,@RequestParam(defaultValue="ALL") String deadline){
+        return service.register(org,principal.getName(),queue,status,search,page,size,deadline);
     }
     @GetMapping("/{id}")
     public HandoverWorkflowService.Detail detail(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal){

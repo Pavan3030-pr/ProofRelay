@@ -11,11 +11,11 @@ The live workspace is access-controlled. Judges can try the [interactive public 
 ## Product workflow
 
 1. An administrator provisions an organization and team members.
-2. A sender creates a handover with a named receiver and ordered evidence requirements.
+2. A sender creates a handover with a named receiver, optional acceptance target and ordered evidence requirements.
 3. The sender attaches actual files. The server computes SHA-256 and stores immutable evidence revisions in PostgreSQL.
 4. The sender offers the complete record; the original owner retains responsibility.
 5. The receiver accepts responsibility or returns the record with a specific correction reason. Returning invalidates current proof but preserves revision history; the sender must attach fresh evidence before offering again.
-6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. An activity history records actors and decisions. Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
+6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. Acceptance deadlines flag overdue work without changing ownership; the register filters by deadline state. An activity history records actors and decisions. Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
 
 The public landing illustration and guided preview are explicitly synthetic; the signed-in register and evidence workflow use real persisted data. The preview does not create accounts, send files, or write production data.
 
@@ -64,7 +64,7 @@ export PROOFRELAY_BOOTSTRAP_PASSWORD='<unique administrator password>'
 docker compose -f infrastructure/compose.yml up --build
 ```
 
-Open http://localhost:8080. Sign in and create a technician account in Member directory. After initial provisioning, disable bootstrap and remove its password from the environment. Bootstrap is idempotent for the same exact account, organization and password; conflicting settings fail closed.
+Open http://localhost:8080. Sign in and create a technician account in Member directory. Members can change their own password in Account security; previous sessions are revoked on their next request. After initial provisioning, disable bootstrap and remove its password from the environment. Bootstrap is idempotent for the same exact account, organization and password; conflicting settings fail closed.
 
 ### Local processes
 
@@ -103,4 +103,4 @@ Browser tests expect the dedicated synthetic test organization and accounts conf
 
 ## Scope and honest limitations
 
-This is a focused operational MVP, not an enterprise SLA service. No external notifications, public signup, mobile app, multi-region HA, external malware scanning or compliance certification. Evidence files are restricted by filename and size, stored as opaque bytes, and served only as authenticated downloads. SHA-256 confirms byte integrity, not factual correctness; receivers must review evidence. The history is append-only through app APIs, not a cryptographically tamper-proof ledger against database administrators. Each file is limited to 1 MiB, 60 revisions per handover, and 100 MiB total evidence per organization. The authenticated register searches and pages the full authorized record set; the original list endpoint remains capped at 100 for compatibility. Free hosts can cold-start and may have quotas; review before real production usage.
+This is a focused operational MVP, not an enterprise SLA service. No external notifications, public signup, automated password recovery, mobile app, multi-region HA, external malware scanning or compliance certification. Evidence files are restricted by filename and size, stored as opaque bytes, and served only as authenticated downloads. SHA-256 confirms byte integrity, not factual correctness; receivers must review evidence. The history is append-only through app APIs, not a cryptographically tamper-proof ledger against database administrators. Each file is limited to 1 MiB, 60 revisions per handover, and 100 MiB total evidence per organization. The authenticated register searches and pages the full authorized record set; the original list endpoint remains capped at 100 for compatibility. Free hosts can cold-start and may have quotas; review before real production usage.

@@ -36,3 +36,9 @@ Authenticated OpenAPI endpoints: /v3/api-docs and /swagger-ui/index.html. Produc
 The receipt reports the accepted owner, acceptance actor and time, evidence identifiers and SHA-256 digests, and recorded decisions in chronological order. It is an application audit record, not a cryptographically signed certificate.
 
 Register query parameters: `queue=all|action|waiting|closed`, `status=ALL|DRAFT|OFFERED|RETURNED|ACCEPTED|CANCELLED`, literal case-insensitive `search` (max 160 characters), zero-based `page`, and `size` (1–50; default 25). The response contains `records`, `counts` for the entire authorized scope, `totalMatches`, `page`, and `size`. Results are sorted by latest update and record ID, and counts and page are read in one repeatable-read transaction.
+
+### Account and acceptance targets
+
+- `POST /api/account/password`: current authenticated account, CSRF required; JSON `currentPassword`, `newPassword`. Returns 204 and invalidates the current session; older sessions are rejected by credential version. Wrong current password, reused or invalid password returns 400.
+- The draft request accepts optional ISO-8601 `acceptanceTarget` (timestamp with offset, future only). Existing records and clients may omit it.
+- The paginated register supports `deadline=ALL|OVERDUE|DUE_SOON|ON_TRACK|NONE|MET|MISSED|CANCELLED`. `counts.overdue` is the whole authorized scope, independent of search filters. Rows and detail include `acceptanceTarget` and `deadlineState`. DUE_SOON means within 24 hours; overdue is open past target. Acceptance is still manual; closed records indicate MET/MISSED rather than overdue.

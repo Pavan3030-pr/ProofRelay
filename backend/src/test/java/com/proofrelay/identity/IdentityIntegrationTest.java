@@ -92,4 +92,33 @@ class IdentityIntegrationTest {
  String account=new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("accountId").asText();
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path+"/"+account).session(session).header("Authorization",auth).header(csrf.getHeaderName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
  }
+
+ @Test void passwordChangeUsesCurrentCredentialAndRevokesOlderSession() throws Exception {
+  String email=UUID.randomUUID()+"@example.test",old="integration-password-123",next="integration-new-password-456";
+  provisioner.createOrganization("Password settings test",email,old);
+  var first=loginSession(email,old);
+  var second=loginSession(email,old);
+  var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(first)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
+  var csrf=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString());
+  String header=csrf.get("csrfHeader").asText(),token=csrf.get("csrfToken").asText();
+  var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
+  String body=mapper.writeValueAsString(java.util.Map.of("currentPassword",old,"newPassword",next));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/account/password").session(first).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/account/password").session(first).header(header,token).contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("currentPassword","incorrect-old-password","newPassword",next)))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+  assertTrue(encoder.matches(old,users.loadUserByUsername(email).getPassword()));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/account/password").session(first).header(header,token).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+  assertTrue(first.isInvalid());assertFalse(encoder.matches(old,users.loadUserByUsername(email).getPassword()));
+  assertTrue(encoder.matches(next,users.loadUserByUsername(email).getPassword()));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(second)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+  assertTrue(second.isInvalid());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(loginSession(email,next))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+ }
+ private org.springframework.mock.web.MockHttpSession loginSession(String email,String password)throws Exception {
+  var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andReturn();
+  var csrf=(org.springframework.security.web.csrf.CsrfToken)page.getRequest().getAttribute("_csrf");
+  var initial=(org.springframework.mock.web.MockHttpSession)page.getRequest().getSession(false);
+  var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").session(initial).param("username",email).param("password",password).param(csrf.getParameterName(),csrf.getToken()))
+      .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/")).andReturn();
+  return (org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false);
+ }
 }

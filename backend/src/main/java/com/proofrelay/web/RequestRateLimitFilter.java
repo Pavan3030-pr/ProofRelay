@@ -21,7 +21,7 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
  }
  static boolean credentialAttempt(HttpServletRequest req){
  String authorization=req.getHeader("Authorization");
- return (req.getServletPath().equals("/login") && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
+ return ((req.getServletPath().equals("/login") || req.getServletPath().equals("/api/account/password")) && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
  }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
  boolean login=credentialAttempt(req);

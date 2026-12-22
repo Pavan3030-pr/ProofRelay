@@ -4,7 +4,7 @@ Use HTTPS and secure cookies. Database and operator bootstrap credentials belong
 
 ## Implemented controls
 
-- BCrypt, session rotation, HttpOnly/SameSite cookies, parameterized SQL.
+- BCrypt, session rotation, HttpOnly/SameSite cookies, parameterized SQL. Self-service password changes require the current password, CSRF, a distinct 12-character minimum password (72 UTF-8 byte maximum), and increment a credential version. Previously issued sessions are rejected on their next authenticated request.
 - Tenant membership and participant authorization; tenant admin may read the tenant register but cannot accept or offer work for a different participant.
 - Transactional state changes with optimistic revision checks; accepted and cancelled records are locked.
 - Evidence size, extension and organization storage limits; sanitized filenames; attachment-only downloads and server SHA-256 verification. No inline rendering or automatic execution.
@@ -13,6 +13,6 @@ Use HTTPS and secure cookies. Database and operator bootstrap credentials belong
 
 ## Scope
 
-No public signup; administrators create members. Uploads have no external malware scanning; do not open unexpected or untrusted downloads. File extension filtering is not content scanning. SHA-256 is byte integrity, not evidence authenticity. Audit history is append-only in application code, not tamper-proof against database operators. Production deployment should add sustained load/abuse testing, external audit, backup/restore drills, monitoring, stronger incident response and data retention policies. Free infrastructure is for demonstration, not customer production SLA.
+No public signup or automated password recovery; administrators create members. Previously started requests may complete before password revocation takes effect. Uploads have no external malware scanning; do not open unexpected or untrusted downloads. File extension filtering is not content scanning. SHA-256 is byte integrity, not evidence authenticity. Audit history is append-only in application code, not tamper-proof against database operators. Production deployment should add sustained load/abuse testing, external audit, backup/restore drills, monitoring, stronger incident response and data retention policies. Free infrastructure is for demonstration, not customer production SLA.
 
 Report vulnerabilities privately to the repository owner. Do not include credentials or real customer data in public issues.

@@ -133,4 +133,30 @@ class HandoverWorkflowIntegrationTest {
         status(400,()->workflow.act(org,id,sender,0,"unknown",null));
         assertEquals(0,workflow.detail(org,id,sender).version());
     }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Test void deadlinesArePersistedFilteredAndRecordedWithoutChangingOwnership(){
+        var target=java.time.OffsetDateTime.now().plusHours(2).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var scheduled=drafts.create(org,sender,"Scheduled inspection",receiver,List.of("Report"),target);
+        var details=workflow.detail(org,scheduled,sender);
+        assertEquals(target.toInstant().toEpochMilli(),details.acceptanceTarget().toInstant().toEpochMilli());
+        assertEquals("DUE_SOON",details.deadlineState());
+        assertEquals(1,drafts.register(org,sender,"all","ALL","",0,25,"DUE_SOON").totalMatches());
+        assertEquals(0,drafts.register(org,outsider,"all","ALL","",0,25,"DUE_SOON").totalMatches());
+        // Simulate the passage of the target inside the isolated transactional test fixture.
+        jdbc.update("update handover_record set acceptance_target=now()-interval '1 hour' where id=?",scheduled);
+        assertEquals("OVERDUE",workflow.detail(org,scheduled,sender).deadlineState());
+        var overdue=drafts.register(org,receiver,"waiting","ALL","",0,25,"OVERDUE");
+        assertEquals(1,overdue.counts().overdue());assertEquals(1,overdue.totalMatches());
+        assertEquals(sender,overdue.records().getFirst().owner());
+        var proof=details.requirements().getFirst().id();
+        workflow.attach(org,scheduled,proof,sender,0,"report.txt",new byte[]{1,2,3});
+        workflow.act(org,scheduled,sender,1,"offer",null);
+        var accepted=workflow.act(org,scheduled,receiver,2,"accept",null);
+        assertEquals("MISSED",accepted.deadlineState());assertEquals(receiver,accepted.owner());
+        assertEquals(0,drafts.register(org,sender,"all","ALL","",0,25,"OVERDUE").counts().overdue());
+        assertEquals(1,drafts.register(org,sender,"closed","ACCEPTED","",0,25,"MISSED").totalMatches());
+        assertTrue(workflow.receipt(org,scheduled,receiver).contains("Target outcome: MISSED"));
+        assertThrows(IllegalArgumentException.class,()->drafts.create(org,sender,"Past target",receiver,List.of("Proof"),target.minusDays(1)));
+    }
 }

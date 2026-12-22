@@ -1,9 +1,10 @@
 import {useEffect,useState} from 'react';
 import {request,type Session,ApiError} from './api';
+import {Deadline} from './deadline';
 type Evidence={id:string;filename:string;digest:string;bytes:number;uploadedAt:string};
 type Requirement={id:string;description:string;evidence:Evidence|null};
 type Event={sequence:number;actor:string;action:string;detail:string;at:string;evidenceId:string|null};
-type Detail={id:string;title:string;sender:string;receiver:string;status:string;owner:string;version:number;updatedAt:string;requirements:Requirement[];events:Event[]};
+type Detail={id:string;title:string;sender:string;receiver:string;status:string;owner:string;version:number;updatedAt:string;acceptanceTarget:string|null;deadlineState:string;requirements:Requirement[];events:Event[]};
 const statuses:Record<string,string>={DRAFT:'Draft',OFFERED:'Awaiting acceptance',ACCEPTED:'Accepted',RETURNED:'Returned for correction',CANCELLED:'Cancelled'};
 const actions:Record<string,string>={CREATED:'Draft created',EVIDENCE_ATTACHED:'Evidence attached',OFFERED:'Offered for acceptance',RETURNED:'Returned for correction',ACCEPTED:'Responsibility accepted',CANCELLED:'Handover cancelled'};
 const time=(value:string)=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
@@ -34,6 +35,7 @@ export function HandoverDetail({organization,id,user,onClose}:{organization:stri
   {loading?<p role="status">Loading handover…</p>:record&&<>
   <div className="detail-heading"><div><p className="eyebrow">Transfer record</p><h2>{record.title}</h2><p className="muted">Updated {time(record.updatedAt)} · Revision {record.version}</p></div><span className={'detail-state handover-status status-'+record.status.toLowerCase()}>{statuses[record.status]}</span></div>
   <div className="ownership-strip"><div><span>{record.status==='ACCEPTED'?'Previous owner':'Current owner'}</span><strong>{record.sender}</strong></div><div className="ownership-arrow" aria-hidden="true">→</div><div className={record.status==='ACCEPTED'?'accepted-owner':''}><span>{record.status==='ACCEPTED'?'Current owner':'Proposed receiver'}</span><strong>{record.receiver}</strong></div><p>{record.status==='ACCEPTED'?'The receiver accepted the transfer. This record is locked.':record.status==='CANCELLED'?'This transfer was cancelled. Ownership did not change.':'Responsibility stays with the sender until the receiver accepts.'}</p></div>
+  <div className="detail-target"><strong>Acceptance target</strong><Deadline value={record.acceptanceTarget} state={record.deadlineState}/>{record.deadlineState==='OVERDUE'&&<span>Still owned by the sender until acceptance.</span>}</div>
   <div className="detail-grid"><div className="detail-evidence">
    <div className="detail-section-heading"><div><h3>Required evidence</h3><p>{ready} of {record.requirements.length} requirements attached</p></div><progress aria-label="Evidence completeness" max={record.requirements.length} value={ready}/></div>
    <ul className="evidence-list">{record.requirements.map((r,i)=><li key={r.id}><div className="requirement-heading"><strong>{r.description}</strong><span className={r.evidence?'evidence-ready':'evidence-missing'}>{r.evidence?'Attached':'Missing'}</span></div>
