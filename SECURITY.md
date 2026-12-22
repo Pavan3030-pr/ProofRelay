@@ -13,6 +13,8 @@ Use HTTPS and secure cookies. Database and operator bootstrap credentials belong
 - Evidence size, extension and organization storage limits; sanitized filenames; attachment-only downloads and server SHA-256 verification. No inline rendering or automatic execution.
 - Transactional evidence revision and actor event history; return invalidates current proof but retains old revisions.
 - Rate limits per remote address and application instance, request correlation, safe API errors.
+- Same-origin Content Security Policy restricts scripts, object execution, embedding and form submissions; referrers and camera, microphone, geolocation and payment permissions are disabled. Inline styles remain allowed for the server-rendered sign-in page.
+- Database readiness uses a bounded connection acquisition and SELECT 1, returns only UP/DOWN, and is separate from process liveness. Responses are not cacheable.
 
 ## Scope
 

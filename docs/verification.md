@@ -94,3 +94,23 @@ The first design iteration passed all tests. Visual review of the actual browser
 The new standards workflow uses real server-persisted checklists and work context, verified through archival and a retained historical record. The backend has a concurrent accept/return integration test. An authenticated sender/receiver flow tests evidence revisions, rejection, re-offer, locked acceptance and downloading receipts. All screenshots in [redesign evidence](screenshots/redesign/) come from the final real browser test run with synthetic records.
 
 **Production smoke verification:** A fresh cloud browser loaded the redesigned landing and completed the synthetic public preview: attach 2/2, offer, return for correction (0/2), attach 2/2, offer and accept. Site operations became the current owner; sample receipt download became available. The production health endpoint returned `{"status":"UP","phase":"workflow"}`. The new authenticated workflows were verified using isolated real PostgreSQL browser tests, not by modifying production credentials or exposing live account data. Independent human usability validation, manual accessibility review, security penetration testing and enterprise reliability/SLA are not established by the automated test evidence. The free hosting cold-start boundary remains.
+
+## Release: production hardening and interaction refinement — 22 December 2026 (IST)
+
+Application source: [`a3a9155`](https://github.com/Pavan3030-pr/ProofRelay/commit/a3a9155bb6876ba13e31b1ea9eb12e8151c9e96e).
+
+| Gate | Observed result |
+|---|---|
+| [Foundation CI](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068473074) | 30 backend tests; zero failures, errors or skips; production frontend build passed |
+| [Packaged browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472907) | 21 passed in 45.5 s on the production Spring Boot JAR with compiled React bundle and real isolated PostgreSQL, replacing the Vite development-server runner |
+| [Dependency security](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472911) | Both frontend and backend jobs passed |
+| [Latest screenshots and report](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472907/artifacts/17551975201) | Responsive checks from 320 through 1440px, including keyboard skip-link/screen focus, editor navigation guards and automated axe assertions on covered screens |
+| PostgreSQL register sample | 240 fixtures, 180 visible to tested participant; 48 reads, eight concurrent, p95 27 ms, max 35 ms; authorized scope and tenant isolation checked |
+| Packaged authenticated HTTP register sample | 24 requests, eight concurrent, p95 55 ms, max 56 ms; exact matching count and pagination verified |
+| Database readiness | Unit-tested success, resource closure and sanitized failure, separate from process liveness; live readiness returns UP |
+
+The preparation and evidence-standard editors guard in-app navigation, organization switching, sign-out and browser unload while unsaved edits exist; the UI preserves edits when the user chooses to continue and prevents leaving while a save is pending. The browser suite verifies preservation, discard behavior, focus and before-unload handling. The 320px landing and signed-in register screenshots were reviewed visually. CSP denies third-party scripts, embedding and object execution; referrer and browser permissions are restricted. Inline CSS remains permitted for the server-rendered sign-in page.
+
+**Production smoke:** Render deployment `dep-dcl7kneq1p3s73edrjv0` became live on the exact tested source commit. A fresh browser loaded the public preview, attached 2/2 sample documents, offered, returned for correction (0/2), reattached both, re-offered and accepted. Site operations became the current owner, the record showed locked, and the sample receipt was offered. The [database readiness endpoint](https://proofrelay.onrender.com/api/ready) returned `{"status":"UP"}`. The preview is synthetic; authenticated feature regression and concurrent HTTP measurements were conducted against the isolated packaged app, not by changing production credentials or loading production fixtures.
+
+The measurements verify defined correctness and modest concurrent samples, not production latency, sustained-load capacity, or a provider SLA. Independent user research, full manual accessibility review, independent penetration testing, backup/restore drills and external malware detection remain outside this release verification. Free-tier cold starts still apply.

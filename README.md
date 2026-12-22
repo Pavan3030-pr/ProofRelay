@@ -4,7 +4,7 @@
 
 A completed task is not the same as an accepted handover. ProofRelay keeps responsibility with the current owner until a named receiver explicitly accepts the required evidence. This is a runnable KALNYX Build Challenge entry (KX-010), not an AI chatbot.
 
-**Live application:** [proofrelay.onrender.com](https://proofrelay.onrender.com) · [Health endpoint](https://proofrelay.onrender.com/api/health)
+**Live application:** [proofrelay.onrender.com](https://proofrelay.onrender.com) · [Process health](https://proofrelay.onrender.com/api/health) · [Database readiness](https://proofrelay.onrender.com/api/ready)
 
 The live workspace is access-controlled. Judges can try the [interactive public preview](https://proofrelay.onrender.com/#product-preview) using synthetic sample data without logging in. For the persisted workflow, use an entrant-provided account. Render free hosting sleeps after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
 
@@ -21,7 +21,7 @@ The public landing illustration and guided preview are explicitly synthetic; the
 
 ## Product screenshots
 
-The complete product redesign is captured below from the passing [real PostgreSQL browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868), using synthetic test accounts and records — not mockups. The [full screenshot and test report artifact](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868/artifacts/17549198170) contains desktop, tablet, mobile and workflow states.
+The complete product redesign is captured below from the previous passing [real PostgreSQL browser acceptance run](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868), using synthetic test accounts and records — not mockups. The [full screenshot and test report artifact](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868/artifacts/17549198170) contains desktop, tablet, mobile and workflow states.
 
 ![ProofRelay redesigned landing page](docs/screenshots/redesign/landing.webp)
 
@@ -35,7 +35,7 @@ The complete product redesign is captured below from the passing [real PostgreSQ
 
 Explore additional authentic captures: [Interactive preview](docs/screenshots/redesign/interactive-preview.webp) · [Member directory](docs/screenshots/redesign/members.webp) · [Account security](docs/screenshots/redesign/account-security.webp) · [Mobile register](docs/screenshots/redesign/register-mobile.webp) · [Mobile preparation](docs/screenshots/redesign/prepare-mobile.webp) · [Mobile accepted transfer](docs/screenshots/redesign/accepted-mobile.webp) · [Mobile recovery dialog](docs/screenshots/redesign/recovery-mobile.webp).
 
-**Latest release gates:** [27 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578676) · [20 browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578868) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51065578546). Exact deployed source: [a800253](https://github.com/Pavan3030-pr/ProofRelay/commit/a800253f6014f2c8ee8f317d71305f29df8f7c76). See the [design system](docs/design-system.md) and [verification report](docs/verification.md).
+**Latest release gates:** [30 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068473074) · [21 browser scenarios against the production Spring Boot package](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472907) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472911). Exact deployed application source: [a3a9155](https://github.com/Pavan3030-pr/ProofRelay/commit/a3a9155bb6876ba13e31b1ea9eb12e8151c9e96e). [Latest browser screenshots and report](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51068472907/artifacts/17551975201) include the 320px layout and editor safeguards. See the [design system](docs/design-system.md) and [verification report](docs/verification.md).
 
 ## Architecture
 
@@ -53,7 +53,7 @@ flowchart LR
 - **Backend:** Java 21, Spring Boot, Spring JDBC, Spring Security, Flyway, PostgreSQL.
 - **Frontend:** React 19, TypeScript, Vite; responsive operational register, personal action queues, evidence inspection and downloadable acceptance receipts.
 - **Deployment:** root multi-stage Docker image packages frontend and backend on one origin. No paid AI or external model dependency.
-- **Testing:** JUnit and PostgreSQL integration tests; real Playwright browser sessions and axe accessibility checks; GitHub Actions build, browser and dependency workflows.
+- **Testing:** JUnit and PostgreSQL integration tests; real Playwright browser sessions on the packaged Spring Boot application and axe accessibility checks; GitHub Actions build, browser and dependency workflows. An eight-way concurrent CI sample measured p95 of 27 ms across 48 database register reads (240 fixtures, 180 visible), and 55 ms across 24 authenticated HTTP register reads. These are isolated CI measurements, not production throughput or SLA claims.
 
 ## Run locally
 
