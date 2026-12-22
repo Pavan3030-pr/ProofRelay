@@ -22,7 +22,7 @@ final class CredentialVersionFilter extends OncePerRequestFilter {
             FilterChain chain)throws ServletException,IOException{
         var authentication=SecurityContextHolder.getContext().getAuthentication();
         if(authentication!=null && authentication.isAuthenticated() && authentication.getPrincipal() instanceof AccountPrincipal account){
-            var versions=jdbc.query("select credential_version from account where email=? and enabled",
+            var versions=jdbc.query("select credential_version from account where email=? and enabled and (not password_change_required or temporary_password_expires_at>now())",
                 (rs,n)->rs.getLong(1),account.getUsername());
             if(versions.size()!=1 || versions.getFirst()!=account.credentialVersion()){
                 new SecurityContextLogoutHandler().logout(request,response,authentication);
@@ -32,6 +32,13 @@ final class CredentialVersionFilter extends OncePerRequestFilter {
                     response.setContentType("application/problem+json");
                     response.getWriter().write("{\"status\":401,\"detail\":\"Your session has expired. Sign in again.\"}");
                 }else response.sendRedirect("/");
+                return;
+            }
+            if(account.passwordChangeRequired() && !java.util.Set.of("/","/index.html","/login","/logout","/api/session","/api/account/password").contains(path(request))){
+                response.setStatus(403);
+                response.setHeader("Cache-Control","no-store");
+                response.setContentType("application/problem+json");
+                response.getWriter().write("{\"status\":403,\"detail\":\"Change your temporary password before accessing your workspace.\"}");
                 return;
             }
         }

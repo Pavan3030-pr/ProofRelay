@@ -5,7 +5,7 @@ export function AccountSettings({user}:{user:Session}){
  const [saving,setSaving]=useState(false),[error,setError]=useState(''),[expired,setExpired]=useState(false),[uncertain,setUncertain]=useState(false);
  return <section className="directory-content account-content">
   <p className="breadcrumb">Workspace / Account</p>
-  <h1>Account security</h1><p>Manage the password for your ProofRelay account.</p>
+  <h1>Account security</h1>{user.passwordChangeRequired?<div className="recovery-required" role="status"><strong>Change your temporary password</strong><p>Your administrator recovered your account. Choose a private password before accessing the workspace.</p></div>:<p>Manage the password for your ProofRelay account.</p>}
   <div className="account-identity"><span className="eyebrow">Signed-in account</span><strong>{user.email}</strong></div>
   <form className="member-form account-form" onSubmit={async e=>{
    e.preventDefault();if(saving||uncertain||expired)return;

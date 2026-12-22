@@ -28,4 +28,15 @@ public class OrganizationController {
  @DeleteMapping("/{id}/members/{account}")
  @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
  public void remove(@PathVariable UUID id,@PathVariable UUID account,Principal principal){administration.removeMember(id,principal.getName(),account);}
+
+ public record MemberRecovery(String currentPassword,String temporaryPassword){}
+ @PostMapping("/{id}/members/{account}/password-reset")
+ @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+ public void recover(@PathVariable UUID id,@PathVariable UUID account,Principal principal,@RequestBody MemberRecovery body){
+  administration.resetMemberPassword(id,principal.getName(),account,body.currentPassword(),body.temporaryPassword());
+ }
+ @GetMapping("/{id}/recovery-history")
+ public java.util.List<MemberAdministration.RecoveryEvent> recoveries(@PathVariable UUID id,Principal principal){
+  return administration.recentRecoveries(id,principal.getName());
+ }
 }

@@ -277,6 +277,14 @@ test('real register searches all pages and maintains queue counts',async({page},
  await page.getByRole('button',{name:'Next',exact:true}).click();
  await expect(page.getByText('Showing 26–27 of 27 matching records',{exact:false})).toBeVisible();
  await expect(page.getByRole('row').filter({hasText:prefix})).toHaveCount(2);
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export matching CSV'}).click();
+ const csv=await download;
+ expect(csv.suggestedFilename()).toBe('proofrelay-handover-register.csv');
+ const csvContent=await readFile((await csv.path())!,'utf8');
+ expect(csvContent.trim().split('\r\n')).toHaveLength(28);
+ expect(csvContent).toContain(prefix+' / 0');expect(csvContent).toContain(prefix+' / 26');
+ expect(csvContent).not.toContain('Water pump acceptance');
  await page.screenshot({path:info.outputPath('register-page-2.png'),fullPage:true});
  await page.getByLabel('Search handovers').fill(prefix+' / 0');
  await expect(page.getByText('Showing 1–1 of 1 matching records',{exact:false})).toBeVisible();
@@ -350,4 +358,53 @@ test('acceptance target persists and supports deadline filtering',async({page},i
  await expect(page.locator('.detail-target')).toContainText('Due within 24 hours');
  await expect(page.locator('.ownership-strip')).toContainText('admin@example.test');
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+test('administrator recovery revokes active sessions and forces restricted member password change',async({page,browser},info)=>{
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ const session=await (await page.request.get('http://localhost:5173/api/session')).json();
+ const org=(await (await page.request.get('http://localhost:5173/api/organizations')).json())[0].organizationId;
+ const email='recover-'+Date.now()+'@example.test',old='ci-old-member-password-123',temporary='ci-recovery-temporary-password-456',replacement='ci-recovery-replacement-789';
+ expect((await page.request.post('http://localhost:5173/api/organizations/'+org+'/members',{headers:{[session.csrfHeader]:session.csrfToken},data:{email,password:old,role:'TECHNICIAN'}})).status()).toBe(201);
+ const context=await browser.newContext();
+ try{
+  const member=await context.newPage();
+  const signIn=async(password:string)=>{
+   await member.goto('http://localhost:5173/login');
+   await member.getByLabel('Work email').fill(email);
+   await member.getByLabel('Password',{exact:true}).fill(password);
+   await member.getByRole('button',{name:'Sign in',exact:true}).click();
+  };
+  await signIn(old);await expect(member.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Member directory'}).click();
+  await page.getByRole('row').filter({hasText:email}).getByRole('button',{name:'Recover access'}).click();
+  const dialog=page.getByRole('dialog',{name:'Recover member access'});
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({width:390,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.screenshot({path:info.outputPath('recovery-dialog-mobile.png'),fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+  await dialog.getByLabel('Your current password').fill('ci-browser-password-123');
+  await dialog.getByLabel('Temporary password',{exact:true}).fill(temporary);
+  await dialog.getByRole('button',{name:'Confirm password reset'}).click();
+  await expect(dialog.getByText('Member recovery recorded.',{exact:false})).toBeVisible();
+  await dialog.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Account recovery history'}).getByText(email,{exact:true})).toBeVisible();
+  await page.screenshot({path:info.outputPath('recovery-history.png'),fullPage:true});
+  expect((await member.request.get('http://localhost:5173/api/session')).status()).toBe(401);
+  await signIn(temporary);
+  await expect(member.getByText('Change your temporary password',{exact:true})).toBeVisible();
+  expect((await member.request.get('http://localhost:5173/api/organizations')).status()).toBe(403);
+  await member.getByLabel('Current password',{exact:true}).fill(temporary);
+  await member.getByLabel('New password',{exact:true}).fill(replacement);
+  await member.getByLabel('Confirm new password',{exact:true}).fill(replacement);
+  await member.getByRole('button',{name:'Change password',exact:true}).click();
+  await expect(member.getByText('Password changed. Sign in using your new password.')).toBeVisible();
+  await signIn(replacement);await expect(member.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+ }finally{await context.close()}
 });

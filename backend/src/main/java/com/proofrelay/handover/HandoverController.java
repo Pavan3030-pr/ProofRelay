@@ -30,6 +30,16 @@ public class HandoverController {
             @RequestParam(defaultValue="25") int size,@RequestParam(defaultValue="ALL") String deadline){
         return service.register(org,principal.getName(),queue,status,search,page,size,deadline);
     }
+
+    @GetMapping("/register/export")
+    public ResponseEntity<String> exportRegister(@PathVariable("organization") UUID org,Principal principal,
+            @RequestParam(defaultValue="all") String queue,@RequestParam(defaultValue="ALL") String status,
+            @RequestParam(defaultValue="") String search,@RequestParam(defaultValue="ALL") String deadline){
+        return ResponseEntity.ok().contentType(new MediaType("text","csv",java.nio.charset.StandardCharsets.UTF_8))
+            .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename("proofrelay-handover-register.csv").build().toString())
+            .header("X-Content-Type-Options","nosniff").cacheControl(CacheControl.noStore())
+            .body(service.exportRegister(org,principal.getName(),queue,status,search,deadline));
+    }
     @GetMapping("/{id}")
     public HandoverWorkflowService.Detail detail(@PathVariable("organization") UUID org,@PathVariable("id") UUID id,Principal principal){
         return workflow.detail(org,id,principal.getName());

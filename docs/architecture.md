@@ -50,3 +50,5 @@ Tenant membership checked for all operations, and record access limited to parti
 The unauthenticated guided preview is a client-only synthetic exercise. Its state is held in memory, no personal input is collected, no live mutation is sent, and its receipt is marked as a sample. The authenticated workflow remains the authoritative Java/PostgreSQL implementation.
 
 Acceptance targets are stored as PostgreSQL timestamps with time zone and evaluated against server time; they never trigger ownership changes. A persisted account credential generation invalidates previously authenticated sessions after password changes, including across future app instances. Both schema additions are nullable/defaulted and non-destructive.
+
+V6 adds temporary credential expiry, required password change and an organization-scoped recovery event table. Recovery updates the credential generation and account restrictions in the same transaction as the history event. Full-register exports reuse the register authorization and filter predicates, with a fixed row budget to prevent unbounded downloads.

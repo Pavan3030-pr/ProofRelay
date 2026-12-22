@@ -11,9 +11,12 @@ All routes except GET /api/health require authentication. Browser sessions use S
 | GET | /api/organizations/{org}/members | Tenant admin |
 | GET | /api/organizations/{org}/participants | Tenant member (eligible receiver emails) |
 | POST | /api/organizations/{org}/members | Tenant admin, CSRF |
+| POST | /api/organizations/{org}/members/{account}/password-reset | Tenant admin, current password, CSRF; eligible member only |
+| GET | /api/organizations/{org}/recovery-history | Tenant admin; latest 20 recovery events |
 | DELETE | /api/organizations/{org}/members/{account} | Tenant admin, CSRF; block active handovers |
 | GET | /api/organizations/{org}/handovers | Compatibility list, latest 100 authorized records |
 | GET | /api/organizations/{org}/handovers/register | Tenant-scoped search, queue totals and paginated records |
+| GET | /api/organizations/{org}/handovers/register/export | Register filters, all authorized matches, CSV; no page parameters |
 | POST | /api/organizations/{org}/handovers | Tenant member, CSRF |
 | GET | /api/organizations/{org}/handovers/{id} | Sender, receiver, tenant admin |
 | POST | /api/organizations/{org}/handovers/{id}/requirements/{requirement}/evidence | Sender; DRAFT or RETURNED; CSRF |
@@ -42,3 +45,8 @@ Register query parameters: `queue=all|action|waiting|closed`, `status=ALL|DRAFT|
 - `POST /api/account/password`: current authenticated account, CSRF required; JSON `currentPassword`, `newPassword`. Returns 204 and invalidates the current session; older sessions are rejected by credential version. Wrong current password, reused or invalid password returns 400.
 - The draft request accepts optional ISO-8601 `acceptanceTarget` (timestamp with offset, future only). Existing records and clients may omit it.
 - The paginated register supports `deadline=ALL|OVERDUE|DUE_SOON|ON_TRACK|NONE|MET|MISSED|CANCELLED`. `counts.overdue` is the whole authorized scope, independent of search filters. Rows and detail include `acceptanceTarget` and `deadlineState`. DUE_SOON means within 24 hours; overdue is open past target. Acceptance is still manual; closed records indicate MET/MISSED rather than overdue.
+
+### Member recovery and reporting
+
+- The recovery request accepts an administrator current password and a distinct temporary member password (16 characters minimum, 72 UTF-8 bytes maximum). Eligible active single-tenant non-administrator accounts receive an expiring credential; existing sessions are invalidated. The session response exposes `passwordChangeRequired`; protected workspace requests return 403 until the member changes the password. Credentials are not returned by the API or recorded in recovery history.
+- The CSV export accepts register search, status, queue and deadline filters. It ignores pagination, emits all authorized matching rows up to 5,000, and returns 400 for larger sets so the caller can narrow the filters. UTF-8 attachment, no-store, spreadsheet formula prefixes neutralized.

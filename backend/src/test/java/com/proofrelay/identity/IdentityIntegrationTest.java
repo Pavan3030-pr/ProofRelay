@@ -122,4 +122,44 @@ class IdentityIntegrationTest {
       .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/")).andReturn();
   return (org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false);
  }
+
+ @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+ @Test void administratorRecoveryRequiresReauthenticationAndForcesMemberPasswordChange() throws Exception {
+  String admin=UUID.randomUUID()+"@example.test",member=UUID.randomUUID()+"@example.test";
+  String adminPassword="integration-admin-password-123",old="integration-member-password-123",temporary="integration-temporary-password-456",replacement="integration-replacement-password-789";
+  UUID tenant=provisioner.createOrganization("Recovery test",admin,adminPassword);
+  UUID target=administration.createMember(tenant,admin,member,old,"TECHNICIAN");
+  var adminSession=loginSession(admin,adminPassword);
+  var oldSession=loginSession(member,old);
+  var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
+  var sessionResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(adminSession)).andReturn();
+  var csrf=mapper.readTree(sessionResponse.getResponse().getContentAsString());
+  String header=csrf.get("csrfHeader").asText(),token=csrf.get("csrfToken").asText();
+  String path="/api/organizations/"+tenant+"/members/"+target+"/password-reset";
+  String body=mapper.writeValueAsString(java.util.Map.of("currentPassword",adminPassword,"temporaryPassword",temporary));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).session(adminSession).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).session(adminSession).header(header,token).contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("currentPassword","incorrect-admin-password","temporaryPassword",temporary)))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+  assertTrue(encoder.matches(old,users.loadUserByUsername(member).getPassword()));
+  assertThrows(AccessDeniedException.class,()->administration.resetMemberPassword(tenant,member,target,old,temporary));
+  String outsider=UUID.randomUUID()+"@example.test";
+  UUID other=provisioner.createOrganization("Other recovery tenant",outsider,adminPassword);
+  assertThrows(AccessDeniedException.class,()->administration.resetMemberPassword(other,outsider,target,adminPassword,temporary));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).session(adminSession).header(header,token).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+  assertFalse(encoder.matches(old,users.loadUserByUsername(member).getPassword()));
+  assertTrue(encoder.matches(temporary,users.loadUserByUsername(member).getPassword()));
+  assertEquals(1,administration.recentRecoveries(tenant,admin).size());
+  assertEquals(member,administration.recentRecoveries(tenant,admin).getFirst().member());
+  assertThrows(AccessDeniedException.class,()->administration.recentRecoveries(tenant,member));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(oldSession)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+  var restricted=loginSession(member,temporary);
+  var restrictedResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(restricted)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.passwordChangeRequired").value(true)).andReturn();
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations").session(restricted)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+  var recoveryCsrf=mapper.readTree(restrictedResponse.getResponse().getContentAsString());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/account/password").session(restricted).header(recoveryCsrf.get("csrfHeader").asText(),recoveryCsrf.get("csrfToken").asText()).contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("currentPassword",temporary,"newPassword",replacement)))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+  assertFalse(encoder.matches(temporary,users.loadUserByUsername(member).getPassword()));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations").session(loginSession(member,replacement))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+  administration.resetMemberPassword(tenant,admin,target,adminPassword,temporary);
+  jdbc.update("update account set temporary_password_expires_at=now()-interval '1 hour' where id=?",target);
+  assertFalse(users.loadUserByUsername(member).isEnabled());
+ }
 }

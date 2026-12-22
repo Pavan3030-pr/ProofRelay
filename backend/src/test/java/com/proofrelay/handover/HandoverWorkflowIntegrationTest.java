@@ -159,4 +159,29 @@ class HandoverWorkflowIntegrationTest {
         assertTrue(workflow.receipt(org,scheduled,receiver).contains("Target outcome: MISSED"));
         assertThrows(IllegalArgumentException.class,()->drafts.create(org,sender,"Past target",receiver,List.of("Proof"),target.minusDays(1)));
     }
+
+    @Test void registerExportIncludesEveryFilteredAuthorizedRecordAndNeutralizesFormulas(){
+        for(int n=0;n<30;n++)drafts.create(org,sender,"Export fixture "+n,receiver,List.of("Proof"));
+        drafts.create(org,sender,"=1+1",receiver,List.of("Proof"));
+        var csv=drafts.exportRegister(org,sender,"action","DRAFT","Export fixture","ALL");
+        assertEquals(31,csv.lines().count());
+        assertTrue(csv.contains("Export fixture 0"));assertTrue(csv.contains("Export fixture 29"));
+        assertFalse(csv.contains("Pump inspection"));assertFalse(csv.contains("=1+1"));
+        assertEquals(1,drafts.exportRegister(org,outsider,"all","ALL","","ALL").lines().count());
+        assertThrows(AccessDeniedException.class,()->drafts.exportRegister(UUID.randomUUID(),sender,"all","ALL","","ALL"));
+        assertTrue(drafts.exportRegister(org,receiver,"waiting","DRAFT","=1+1","NONE").contains("\"'=1+1\""));
+        assertEquals("\"' @SUM(1,2)\"",HandoverQueryService.csvCell(" @SUM(1,2)"));
+        assertEquals("\"comma, quotes \"\" intact\"",HandoverQueryService.csvCell("comma, quotes \" intact"));
+    }
+    @Test void largeRegisterExportRequiresNarrowerFiltersRatherThanTruncating(){
+        jdbc.update("""
+            insert into handover_record(id,organization_id,title,sender_id,receiver_id)
+            select gen_random_uuid(),organization_id,'Volume fixture '||n,sender_id,receiver_id
+            from handover_record cross join generate_series(1,5001) n where id=?
+            """,id);
+        var page=drafts.register(org,sender,"all","ALL","Volume fixture",200,25);
+        assertEquals(5001,page.totalMatches());assertEquals(1,page.records().size());
+        status(400,()->drafts.exportRegister(org,sender,"all","ALL","Volume fixture","ALL"));
+        assertEquals(2,drafts.exportRegister(org,sender,"all","ALL","Volume fixture 5001","ALL").lines().count());
+    }
 }
