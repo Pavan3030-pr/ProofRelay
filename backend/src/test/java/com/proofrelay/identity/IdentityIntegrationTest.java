@@ -96,6 +96,7 @@ class IdentityIntegrationTest {
  @Test void passwordChangeUsesCurrentCredentialAndRevokesOlderSession() throws Exception {
   String email=UUID.randomUUID()+"@example.test",old="integration-password-123",next="integration-new-password-456";
   provisioner.createOrganization("Password settings test",email,old);
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login").param("passwordChanged","1")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("Password changed. Sign in using your new password.")));
   var first=loginSession(email,old);
   var second=loginSession(email,old);
   var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(first)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();

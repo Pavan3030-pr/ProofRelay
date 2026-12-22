@@ -343,7 +343,7 @@ test('acceptance target persists and supports deadline filtering',async({page},i
  await expect(page.getByText('Acceptance target:',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:'Save handover draft'}).click();
  await page.getByLabel('Search handovers').fill(title);
- await page.getByLabel('Acceptance target',{exact:true}).selectOption('DUE_SOON');
+ await page.getByRole('combobox',{name:'Acceptance target',exact:true}).selectOption('DUE_SOON');
  await expect(page.getByRole('row').filter({hasText:title})).toContainText('Due within 24 hours');
  await page.screenshot({path:info.outputPath('scheduled-register.png'),fullPage:true});
  await page.getByRole('button',{name:title,exact:true}).click();
