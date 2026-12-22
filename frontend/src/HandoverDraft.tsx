@@ -11,12 +11,13 @@ export function HandoverDraft({onClose,onSaved,organization,user}:{onClose:()=>v
   request<EvidenceStandard[]>(standardsPath(organization),{signal:controller.signal}).then(list=>{if(!controller.signal.aborted)setStandards(list)}).catch(e=>{if(!controller.signal.aborted)setStandardsError(e instanceof Error?e.message:'Standards unavailable.')}).finally(()=>{if(!controller.signal.aborted)setStandardsLoading(false)});
   return()=>controller.abort();
  },[organization,standardsRetry]);
- const [saving,setSaving]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
+ const [saving,setSaving]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false),[discard,setDiscard]=useState(false);
  const [title,setTitle]=useState(''),[site,setSite]=useState(''),[context,setContext]=useState(''),[receiver,setReceiver]=useState(''),[target,setTarget]=useState(''),[requirements,setRequirements]=useState([{id:1,text:''}]),[review,setReview]=useState(false);
  const standard=standards.find(t=>t.id===standardId),baseline=standard?.requirements??[],combined=[...baseline,...requirements.map(r=>r.text.trim())];
  function selectStandard(id:string){setStandardId(id);setRequirements(old=>{const populated=old.filter(r=>r.text.trim());return id?populated:(populated.length?populated:[{id:1,text:''}])});setError('')}
+ const hasChanges=!!(title.trim()||site.trim()||context.trim()||receiver.trim()||target||standardId||requirements.some(r=>r.text.trim()));
  return <div className="draft-panel">
-  <div className="draft-top"><div><p className="eyebrow">Prepare / Review</p><h2>{review?'Review your draft':'Prepare a handover'}</h2></div><button disabled={saving} onClick={onClose}>Close draft</button></div>
+  <div className="draft-top"><div><p className="eyebrow">Prepare / Review</p><h2>{review?'Review your draft':'Prepare a handover'}</h2></div><button disabled={saving} onClick={()=>hasChanges&&!uncertain?setDiscard(true):onClose()}>Close draft</button></div>
   <p className="draft-note">Saving creates a draft in your organization. Responsibility remains with you until acceptance.</p>
   {review?<div className="draft-review"><h3>{title}</h3><p>Proposed receiver: {receiver}</p><p>Acceptance target: {target?deadlineTime(new Date(target).toISOString()):'Not scheduled'}</p>{site&&<p>Site or asset: {site}</p>}{context&&<div><h4>Work context</h4><p className="work-context-copy">{context}</p></div>}{standard&&<p>Evidence standard: <strong>{standard.name}</strong> (required items included)</p>}<h4>Evidence required</h4><ol>{combined.map((r,i)=><li key={i}>{r}</li>)}</ol><button disabled={saving||uncertain} onClick={()=>setReview(false)}>Edit draft</button> <button className="primary" disabled={saving||uncertain} onClick={async()=>{
     setSaving(true);setError('');
@@ -47,5 +48,6 @@ export function HandoverDraft({onClose,onSaved,organization,user}:{onClose:()=>v
    {requirements.map((r,i)=><div className="requirement-row" key={r.id}><label>{standard?'Additional requirement '+(i+1):'Requirement '+(i+1)}<input required maxLength={300} value={r.text} onChange={e=>setRequirements(old=>old.map(x=>x.id===r.id?{...x,text:e.target.value}:x))}/></label>{(standard||requirements.length>1)&&<button type="button" aria-label={'Remove requirement '+(i+1)} onClick={()=>setRequirements(old=>old.filter(x=>x.id!==r.id))}>Remove</button>}</div>)}
    <button type="button" disabled={combined.length>=20} onClick={()=>setRequirements(old=>[...old,{id:Math.max(0,...old.map(x=>x.id))+1,text:''}])}>+ Add requirement</button>
   </fieldset>{error&&<p role="alert">{error}</p>}<button className="primary" type="submit">Review draft</button></form>}
+  {discard&&<dialog className="transfer-dialog" ref={node=>{if(node&&!node.open)node.showModal()}} onCancel={()=>setDiscard(false)} aria-labelledby="discard-title"><h2 id="discard-title">Discard unsaved draft?</h2><p>Your work and evidence requirements have not been saved. You can continue editing or discard this draft.</p><div className="dialog-actions"><button onClick={()=>setDiscard(false)}>Keep editing</button><button className="primary" onClick={onClose}>Discard draft</button></div></dialog>}
  </div>
 }

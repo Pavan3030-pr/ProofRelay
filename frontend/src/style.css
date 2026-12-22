@@ -313,3 +313,26 @@ dialog label{margin:14px 0}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .standards-list{list-style:none;padding:0;margin:0}
 .standards-empty button{margin-top:15px}
+/* Responsive review refinements: prioritize the current task and keep text entry scannable. */
+input:not([type=hidden]),select,textarea{font-weight:400}
+.organization-label{letter-spacing:.075em;text-transform:uppercase;font-size:11px!important;font-weight:700;color:var(--muted)}
+.nav-action[aria-current=page]:hover:not(:disabled){background:#ead5c7;border-color:#e4cabd}
+.queue-item[aria-pressed=true]:hover:not(:disabled){background:#f1ddd1}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:720px){
+.workspace-sidebar{padding:11px 18px 12px;gap:4px 8px}
+.workspace-sidebar>.organization-full-name{display:none}
+.workspace-sidebar nav{margin-top:6px}
+.handover-content,.directory-content{padding-top:18px}
+}
+@media(max-width:430px){
+.register-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.register-toolbar select{font-size:13px}
+.ownership-strip{grid-template-columns:1fr;padding:13px;gap:8px}
+.ownership-strip>p{grid-column:1}
+.ownership-arrow{transform:rotate(90deg);justify-self:start;line-height:1}
+.ownership-strip strong{font-size:15px}
+.detail-nav{gap:8px;padding-bottom:13px}
+.detail-actions{width:100%}
+.detail-actions .receipt-download{width:100%;font-size:14px}
+}

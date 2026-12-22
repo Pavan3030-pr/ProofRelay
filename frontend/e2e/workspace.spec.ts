@@ -61,6 +61,10 @@ test('handover preparation persists and is searchable',async({page},info)=>{
  await page.getByLabel('Handover title').fill(title);
  await page.getByLabel('Proposed receiver email').fill(email);
  await page.getByLabel('Requirement 1',{exact:true}).fill('Inspection report');
+ await page.getByRole('button',{name:'Close draft'}).click();
+ await expect(page.getByRole('dialog',{name:'Discard unsaved draft?'})).toBeVisible();
+ await page.getByRole('button',{name:'Keep editing'}).click();
+ await expect(page.getByLabel('Handover title')).toHaveValue(title);
  await page.getByRole('button',{name:'+ Add requirement'}).click();
  await page.getByLabel('Requirement 2',{exact:true}).fill('inspection REPORT');
  await page.getByRole('button',{name:'Review draft'}).click();

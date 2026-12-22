@@ -30,8 +30,9 @@ export function HandoverWorkspace({organization,user}:{organization:string;user:
  const records=result?.records??[];
  const pages=Math.max(1,Math.ceil((result?.totalMatches??0)/(result?.size??25)));
  return <section className="handover-content">
-  <p className="breadcrumb">Workspace / Operations</p>
-  <div className="handover-heading"><div><p className="eyebrow">Responsibility register</p><h1>Handovers</h1><p>Track evidence readiness and who owns each transfer.</p></div>{!draft&&!selectedRecord&&<button className="primary" onClick={()=>setDraft(true)}>Prepare handover</button>}</div>
+  <p className="breadcrumb">Workspace / Operations{selectedRecord?" / Transfer record":draft?" / Prepare handover":""}</p>
+  {!draft&&!selectedRecord&&<div className="handover-heading"><div><h1>Handovers</h1><p>Track evidence readiness and who owns each transfer.</p></div><button className="primary" onClick={()=>setDraft(true)}>Prepare handover</button></div>}
+  {(selectedRecord||draft)&&<h1 className="sr-only">{selectedRecord?"Handover record":"Handover preparation"}</h1>}
   {selectedRecord?<HandoverDetail key={selectedRecord} organization={organization} id={selectedRecord} user={user} onClose={()=>{setSelectedRecord(null);setRetry(n=>n+1)}}/>:draft?<HandoverDraft organization={organization} user={user} onClose={()=>setDraft(false)} onSaved={()=>{setDraft(false);reset();setRetry(n=>n+1)}}/>:<>
    {result&&!error&&<div className="queue-overview" role="group" aria-label="Filter organization handovers">{queues.map(q=><button key={q.key} className="queue-item" aria-pressed={queue===q.key} onClick={()=>{setQueue(q.key);setFilter('ALL');setDeadline('ALL');setPage(0)}}><span>{q.label}</span><strong>{result.counts[q.key]}</strong></button>)}</div>}
    {result&&!error&&result.counts.overdue>0&&<div className="deadline-alert"><strong>{result.counts.overdue} overdue {result.counts.overdue===1?'handover':'handovers'}</strong><span>Ownership stays with the sender until acceptance.</span><button onClick={()=>{setQueue('all');setFilter('ALL');setDeadline('OVERDUE');setSearch('');setPage(0)}}>View overdue</button></div>}
