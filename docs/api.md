@@ -50,3 +50,11 @@ Register query parameters: `queue=all|action|waiting|closed`, `status=ALL|DRAFT|
 
 - The recovery request accepts an administrator current password and a distinct temporary member password (16 characters minimum, 72 UTF-8 bytes maximum). Eligible active single-tenant non-administrator accounts receive an expiring credential; existing sessions are invalidated. The session response exposes `passwordChangeRequired`; protected workspace requests return 403 until the member changes the password. Credentials are not returned by the API or recorded in recovery history.
 - The CSV export accepts register search, status, queue and deadline filters. It ignores pagination, emits all authorized matching rows up to 5,000, and returns 400 for larger sets so the caller can narrow the filters. UTF-8 attachment, no-store, spreadsheet formula prefixes neutralized.
+
+### Reusable evidence standards and work context
+
+- GET `/api/organizations/{org}/handover-standards`: active standards for tenant members; `?includeArchived=true` is administrator-only. Each includes id, name, description, ordered requirements, createdAt and archivedAt.
+- POST `/api/organizations/{org}/handover-standards`: administrator + CSRF. JSON `name` (1–100), `description` (0–500), `requirements` (1–20 distinct descriptions, each 1–300 characters). An active name is unique case-insensitively. Up to 200 standards per organization, including archives. Returns 201.
+- POST `/api/organizations/{org}/handover-standards/{id}/archive`: administrator + CSRF; 204. Immutable published standards are archived rather than edited. Existing handovers retain their original policy and requirements.
+- Creating a draft may additionally include `standardId` (active tenant standard), `site` (0–160) and `workContext` (0–1200). If the standard is present, the submitted `requirements` are **additional items only**. The server prepends every mandatory standard item, verifies no duplicates and enforces a combined maximum of 20. Unavailable, archived or foreign standards produce 409. Omitting standardId preserves the existing custom checklist contract.
+- Detail includes site, workContext, standardId and standardName. Register search also matches site and standard name; CSV includes both. The acceptance receipt includes recorded context and the immutable standard identifier.

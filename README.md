@@ -11,11 +11,11 @@ The live workspace is access-controlled. Judges can try the [interactive public 
 ## Product workflow
 
 1. An administrator provisions an organization and team members. If a member loses access, an administrator can issue a temporary password that expires after 24 hours; the member must replace it before accessing the workspace. Recovery events are recorded.
-2. A sender creates a handover with a named receiver, optional acceptance target and ordered evidence requirements.
+2. A sender creates a handover with a named receiver, optional acceptance target, site/asset and work context. Administrators publish reusable, immutable evidence standards; the server copies mandatory requirements into each handover and permits additional evidence requirements.
 3. The sender attaches actual files. The server computes SHA-256 and stores immutable evidence revisions in PostgreSQL.
 4. The sender offers the complete record; the original owner retains responsibility.
 5. The receiver accepts responsibility or returns the record with a specific correction reason. Returning invalidates current proof but preserves revision history; the sender must attach fresh evidence before offering again.
-6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. Acceptance deadlines flag overdue work without changing ownership; the register filters by deadline state. An activity history records actors and decisions. Export the entire matching, authorized register as a spreadsheet-safe CSV (up to 5,000 records per export). Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
+6. Accepted transfers are locked; abandoned transfers can be cancelled by the sender without changing ownership. Acceptance deadlines flag overdue work without changing ownership; the register filters by deadline state. An activity history records actors and decisions. Search by site, standard, title or participant, and export the entire matching, authorized register as a spreadsheet-safe CSV (up to 5,000 records per export). Download a human-readable acceptance receipt with evidence fingerprints, ownership, and the recorded decision trail.
 
 The public landing illustration and guided preview are explicitly synthetic; the signed-in register and evidence workflow use real persisted data. The preview does not create accounts, send files, or write production data.
 

@@ -184,4 +184,45 @@ class HandoverWorkflowIntegrationTest {
         status(400,()->drafts.exportRegister(org,sender,"all","ALL","Volume fixture","ALL"));
         assertEquals(2,drafts.exportRegister(org,sender,"all","ALL","Volume fixture 5001","ALL").lines().count());
     }
+
+    @Autowired HandoverStandards standards;
+    @Test void standardsAreTenantScopedImmutableAndEnforcedAtDraftCreation(){
+        var standard=standards.create(org,sender,"Routine inspection","Recurring pump inspections",List.of("Report","Photo"));
+        assertEquals(List.of("Report","Photo"),standard.requirements());
+        assertEquals(standard.id(),standards.list(org,receiver,false).getFirst().id());
+        assertThrows(AccessDeniedException.class,()->standards.create(org,receiver,"Unauthorized","",List.of("Proof")));
+        assertThrows(AccessDeniedException.class,()->standards.list(org,receiver,true));
+        assertThrows(AccessDeniedException.class,()->standards.archive(org,receiver,standard.id()));
+        String external=UUID.randomUUID()+"@example.test";
+        UUID other=provisioning.createOrganization("Other standards organization",external,PASSWORD);
+        assertTrue(standards.list(other,external,false).isEmpty());
+        assertThrows(AccessDeniedException.class,()->standards.list(other,sender,false));
+        assertThrows(IllegalArgumentException.class,()->standards.create(org,sender,"Bad checklist","",List.of("Report"," report ")));
+        var otherStandard=standards.create(other,external,"Other standard","",List.of("Secret proof"));
+        status(409,()->drafts.create(org,sender,"Cross-tenant template",receiver,List.of(),null,otherStandard.id(),"",""));
+        assertThrows(IllegalArgumentException.class,()->drafts.create(org,sender,"Duplicate item",receiver,List.of("report"),null,standard.id(),"",""));
+        UUID record=drafts.create(org,sender,"Routine inspection at shift change",receiver,List.of("Meter reading"),null,standard.id(),"Building B – P-17","Pump tested; monitor pressure at shift start.");
+        var detail=workflow.detail(org,record,receiver);
+        assertEquals(List.of("Report","Photo","Meter reading"),detail.requirements().stream().map(HandoverWorkflowService.Requirement::description).toList());
+        assertEquals("Building B – P-17",detail.site());assertEquals("Pump tested; monitor pressure at shift start.",detail.workContext());
+        assertEquals(standard.id(),detail.standardId());assertEquals("Routine inspection",detail.standardName());
+        assertEquals(1,drafts.register(org,receiver,"all","ALL","P-17",0,25).totalMatches());
+        assertTrue(drafts.exportRegister(org,receiver,"all","ALL","P-17","ALL").contains("Routine inspection"));
+        status(409,()->workflow.act(org,record,sender,0,"offer",null));
+        standards.archive(org,sender,standard.id());
+        assertTrue(standards.list(org,receiver,false).isEmpty());assertNotNull(standards.list(org,sender,true).getFirst().archivedAt());
+        status(409,()->drafts.create(org,sender,"Archived template",receiver,List.of(),null,standard.id(),"",""));
+        var replacement=standards.create(org,sender,"Routine inspection","New requirements",List.of("Replacement proof"));
+        assertNotEquals(standard.id(),replacement.id());
+        var snapshot=workflow.detail(org,record,receiver);
+        assertEquals(3,snapshot.requirements().size());assertEquals(standard.id(),snapshot.standardId());
+        long version=0;
+        for(var item:snapshot.requirements())workflow.attach(org,record,item.id(),sender,version++,"proof.txt","proof".getBytes(StandardCharsets.UTF_8));
+        workflow.act(org,record,sender,version++,"offer",null);
+        workflow.act(org,record,receiver,version,"accept",null);
+        String receipt=workflow.receipt(org,record,receiver);
+        assertTrue(receipt.contains("Building B – P-17"));assertTrue(receipt.contains("monitor pressure"));
+        assertTrue(receipt.contains(standard.id().toString()));
+        assertFalse(receipt.contains("Replacement proof"));
+    }
 }

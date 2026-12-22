@@ -12,25 +12,35 @@ import org.springframework.transaction.annotation.Isolation;
 public class HandoverQueryService {
  private final JdbcTemplate jdbc;
  private final MembershipService memberships;
- public HandoverQueryService(JdbcTemplate jdbc,MembershipService memberships){this.jdbc=jdbc;this.memberships=memberships;}
+ private final HandoverStandards standards;
+ public HandoverQueryService(JdbcTemplate jdbc,MembershipService memberships,HandoverStandards standards){this.jdbc=jdbc;this.memberships=memberships;this.standards=standards;}
  @Transactional
  public UUID create(UUID org,String actor,String title,String receiver,List<String> requirements){
  return create(org,actor,title,receiver,requirements,null);
  }
  @Transactional
  public UUID create(UUID org,String actor,String title,String receiver,List<String> requirements,OffsetDateTime acceptanceTarget){
+ return create(org,actor,title,receiver,requirements,acceptanceTarget,null,null,null);
+ }
+ @Transactional
+ public UUID create(UUID org,String actor,String title,String receiver,List<String> requirements,OffsetDateTime acceptanceTarget,UUID standardId,String site,String context){
  if(acceptanceTarget!=null && !acceptanceTarget.isAfter(OffsetDateTime.now()))throw new IllegalArgumentException("Acceptance target must be in the future");
  memberships.requireRole(org,actor);
  jdbc.queryForObject("select id from organization where id=? for update",UUID.class,org);
  memberships.requireRole(org,actor);
- if(title==null||title.isBlank()||title.length()>160||receiver==null||receiver.length()>254||requirements==null||requirements.isEmpty()||requirements.size()>20||requirements.stream().anyMatch(r->r==null||r.isBlank()||r.length()>300))throw new IllegalArgumentException("Invalid handover draft");
- if(requirements.stream().map(r->r.strip().toLowerCase(Locale.ROOT)).distinct().count()!=requirements.size())throw new IllegalArgumentException("Evidence requirements must be distinct");
+ if(title==null||title.isBlank()||title.length()>160||receiver==null||receiver.length()>254||requirements==null||requirements.size()>20
+    ||(site!=null&&site.length()>160)||(context!=null&&context.length()>1200))throw new IllegalArgumentException("Invalid handover draft");
+ HandoverStandards.Standard standard=standardId==null?null:standards.active(org,actor,standardId);
+ var combined=new ArrayList<String>();
+ if(standard!=null)combined.addAll(standard.requirements());
+ combined.addAll(requirements);
+ List<String> normalized=HandoverStandards.validate(combined);
  UUID sender=participant(org,actor),recipient=participant(org,receiver.trim().toLowerCase(Locale.ROOT));
  if(sender.equals(recipient))throw new IllegalArgumentException("Choose a different receiver");
  UUID id=UUID.randomUUID();
- jdbc.update("insert into handover_record(id,organization_id,title,sender_id,receiver_id,acceptance_target) values(?,?,?,?,?,?)",id,org,title.trim(),sender,recipient,acceptanceTarget);
- for(int i=0;i<requirements.size();i++)jdbc.update("insert into handover_requirement(handover_id,id,description,position) values(?,?,?,?)",id,UUID.randomUUID(),requirements.get(i).trim(),i);
- jdbc.update("insert into handover_event(handover_id,actor_id,action) values(?,?,?)",id,sender,"CREATED");
+ jdbc.update("insert into handover_record(id,organization_id,title,sender_id,receiver_id,acceptance_target,template_id,site,work_context) values(?,?,?,?,?,?,?,?,?)",id,org,title.trim(),sender,recipient,acceptanceTarget,standardId,site==null?"":site.strip(),context==null?"":context.strip());
+ for(int i=0;i<normalized.size();i++)jdbc.update("insert into handover_requirement(handover_id,id,description,position) values(?,?,?,?)",id,UUID.randomUUID(),normalized.get(i),i);
+ jdbc.update("insert into handover_event(handover_id,actor_id,action,detail) values(?,?,?,?)",id,sender,"CREATED",standard==null?"":"Evidence standard: "+standard.name()+" ("+standard.id()+")");
  return id;
  }
  private UUID participant(UUID org,String email){
@@ -50,12 +60,12 @@ public class HandoverQueryService {
  }
 
  public record QueueCounts(long all,long action,long waiting,long closed,long overdue){}
- public record RegisterRow(UUID id,String title,String sender,String receiver,String status,String owner,OffsetDateTime updatedAt,long required,long attached,String queue,OffsetDateTime acceptanceTarget,String deadlineState){}
+ public record RegisterRow(UUID id,String title,String sender,String receiver,String status,String owner,OffsetDateTime updatedAt,long required,long attached,String queue,OffsetDateTime acceptanceTarget,String deadlineState,String site,String standardName){}
  public record RegisterPage(List<RegisterRow> records,QueueCounts counts,long totalMatches,int page,int size){}
  private static final String REGISTER_SCOPE="""
  with scoped as (
   select h.id,h.title,s.email as sender,r.email as receiver,h.status,
-   case when h.status='ACCEPTED' then r.email else s.email end as owner,h.updated_at,h.acceptance_target,
+   case when h.status='ACCEPTED' then r.email else s.email end as owner,h.updated_at,h.acceptance_target,h.site,coalesce(t.name,'') as standard_name,
    case when h.acceptance_target is null then 'NONE'
         when h.status='CANCELLED' then 'CANCELLED'
         when h.status='ACCEPTED' then case when h.updated_at<=h.acceptance_target then 'MET' else 'MISSED' end
@@ -66,12 +76,13 @@ public class HandoverQueryService {
         when (s.email=? and h.status in ('DRAFT','RETURNED')) or (r.email=? and h.status='OFFERED') then 'action'
         else 'waiting' end as work_queue
   from handover_record h join account s on s.id=h.sender_id join account r on r.id=h.receiver_id
+  left join handover_template t on t.id=h.template_id and t.organization_id=h.organization_id
   where h.organization_id=? and (?='ADMIN' or s.email=? or r.email=?)
  )
  """;
  private static final String REGISTER_FILTER="""
  (?='all' or work_queue=?) and (?='ALL' or status=?) and (?='ALL' or deadline_state=?)
- and (?='' or strpos(lower(title),lower(?))>0 or strpos(lower(sender),lower(?))>0 or strpos(lower(receiver),lower(?))>0)
+ and (?='' or strpos(lower(title),lower(?))>0 or strpos(lower(sender),lower(?))>0 or strpos(lower(receiver),lower(?))>0 or strpos(lower(site),lower(?))>0 or strpos(lower(standard_name),lower(?))>0)
  """;
  @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
  public RegisterPage register(UUID org,String actor,String queue,String status,String search,int page,int size){
@@ -96,7 +107,7 @@ public class HandoverQueryService {
     ||!Set.of("ALL","OVERDUE","DUE_SOON","ON_TRACK","NONE","MET","MISSED","CANCELLED").contains(deadline)
     ||search==null||search.length()>160)throw new IllegalArgumentException("Invalid register query");
   search=search.strip();
-  return new Object[]{actor,actor,org,role,actor,actor,queue,queue,status,status,deadline,deadline,search,search,search,search};
+  return new Object[]{actor,actor,org,role,actor,actor,queue,queue,status,status,deadline,deadline,search,search,search,search,search,search};
  }
  private List<RegisterRow> registerRows(Object[] params,int limit,long offset){
   var args=new ArrayList<Object>(Arrays.asList(params));args.add(limit);args.add(offset);
@@ -107,19 +118,19 @@ public class HandoverQueryService {
    select p.id,p.title,p.sender,p.receiver,p.status,p.owner,p.updated_at,
         (select count(*) from handover_requirement q where q.handover_id=p.id),
         (select count(*) from handover_requirement q where q.handover_id=p.id and q.evidence_id is not null),
-        p.work_queue,p.acceptance_target,p.deadline_state
+        p.work_queue,p.acceptance_target,p.deadline_state,p.site,p.standard_name
    from paged p order by p.updated_at desc,p.id
    """,(rs,n)->new RegisterRow(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),
-          rs.getString(5),rs.getString(6),rs.getObject(7,OffsetDateTime.class),rs.getLong(8),rs.getLong(9),rs.getString(10),rs.getObject(11,OffsetDateTime.class),rs.getString(12)),args.toArray());
+          rs.getString(5),rs.getString(6),rs.getObject(7,OffsetDateTime.class),rs.getLong(8),rs.getLong(9),rs.getString(10),rs.getObject(11,OffsetDateTime.class),rs.getString(12),rs.getString(13),rs.getString(14)),args.toArray());
  }
  /** Export the entire filtered, authorized result set, never merely the visible page. */
  @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
  public String exportRegister(UUID org,String actor,String queue,String status,String search,String deadline){
   List<RegisterRow> rows=registerRows(registerParams(org,actor,queue,status,search,deadline),5001,0);
   if(rows.size()>5000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"More than 5,000 matches. Narrow the filters before exporting.");
-  StringBuilder csv=new StringBuilder("Record ID,Title,Sender,Receiver,Status,Current owner,Updated at,Required evidence,Attached evidence,Queue,Acceptance target,Deadline state\r\n");
+  StringBuilder csv=new StringBuilder("Record ID,Title,Sender,Receiver,Status,Current owner,Updated at,Required evidence,Attached evidence,Queue,Acceptance target,Deadline state,Site or asset,Evidence standard\r\n");
   for(RegisterRow row:rows){
-   Object[] values={row.id(),row.title(),row.sender(),row.receiver(),row.status(),row.owner(),row.updatedAt(),row.required(),row.attached(),row.queue(),row.acceptanceTarget(),row.deadlineState()};
+   Object[] values={row.id(),row.title(),row.sender(),row.receiver(),row.status(),row.owner(),row.updatedAt(),row.required(),row.attached(),row.queue(),row.acceptanceTarget(),row.deadlineState(),row.site(),row.standardName()};
    for(int i=0;i<values.length;i++){if(i>0)csv.append(',');csv.append(csvCell(values[i]));}
    csv.append("\r\n");
   }
@@ -128,7 +139,7 @@ public class HandoverQueryService {
  static String csvCell(Object value){
   String cell=value==null?"":value.toString().replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}]"," ");
   // Quoting alone does not neutralize spreadsheet formulas.
-  String significant=cell.stripLeading().replaceFirst("^[\\p{Cf}\\s]*","");
+  String significant=cell.stripLeading().replaceFirst("^[\\p{Z}\\p{Cf}\\s]*","");
   if(!significant.isEmpty() && "=+-@".indexOf(significant.charAt(0))>=0)cell="'"+cell;
   return "\""+cell.replace("\"","\"\"")+"\"";
  }

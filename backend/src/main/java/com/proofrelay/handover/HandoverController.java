@@ -14,11 +14,11 @@ public class HandoverController {
     private final HandoverQueryService service;
     private final HandoverWorkflowService workflow;
     public HandoverController(HandoverQueryService service,HandoverWorkflowService workflow){this.service=service;this.workflow=workflow;}
-    public record Draft(String title,String receiver,List<String> requirements,OffsetDateTime acceptanceTarget){}
+    public record Draft(String title,String receiver,List<String> requirements,OffsetDateTime acceptanceTarget,UUID standardId,String site,String workContext){}
     public record Action(Long version,String action,String reason){}
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public Map<String,UUID> create(@PathVariable("organization") UUID organization,Principal principal,@RequestBody Draft draft){
-        return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements(),draft.acceptanceTarget()));
+        return Map.of("id",service.create(organization,principal.getName(),draft.title(),draft.receiver(),draft.requirements(),draft.acceptanceTarget(),draft.standardId(),draft.site(),draft.workContext()));
     }
     @GetMapping public List<HandoverQueryService.Summary> list(@PathVariable("organization") UUID organization,Principal principal){
         return service.list(organization,principal.getName());

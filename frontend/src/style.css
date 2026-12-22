@@ -124,3 +124,23 @@ dialog{width:min(440px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 .export-register{white-space:normal}
 
 .directory-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.directory-content>table td:first-child{overflow-wrap:anywhere}.directory-content>table .member-actions button{white-space:normal}.directory-tools button{font-size:.82rem}
+
+/* Operational standards use the same calm, durable workspace system. */
+.standards-heading,.standard-list-heading,.standard-item-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.standards-heading{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.standards-heading h1{margin:0 0 8px}.standards-heading p{max-width:64ch;margin:0;color:var(--muted)}
+.standards-notice:empty{display:none}.standards-notice{padding:12px;background:var(--surface-subtle);border-left:3px solid var(--accent)}
+.standard-list-heading{align-items:center;margin:24px 0 12px}.standard-list-heading h2{margin:0;font-size:1.15rem}
+.standard-count{font-size:.8rem;color:var(--muted);font-weight:500;margin-left:6px}.standard-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.standard-actions button{white-space:normal}.standards-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.standard-item{padding:20px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.standard-item:last-child{border-bottom:0}.standard-item h3{margin:0;font-size:1.05rem}
+.standard-item .muted{margin:5px 0 0;font-size:.8rem}.standard-item ol{margin:12px 0 0;padding-left:22px}.standard-item ol>li+li{margin-top:6px}
+.standards-empty{border:1px dashed var(--line);padding:28px;background:var(--surface);border-radius:8px}.standards-empty h3{margin-top:0}
+.standard-form{margin-top:24px;max-width:790px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:8px;display:grid;gap:16px}
+.standard-form h2,.standard-form h3,.standard-form p{margin:0}.standard-form h2{font-size:1.2rem}.standard-form label,.draft-panel label{min-width:0}
+.standard-form label{font-size:.86rem;font-weight:600;display:grid;gap:6px}.standard-form input,.standard-form textarea,.draft-panel textarea,.draft-panel select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);font:inherit}
+.standard-form textarea,.draft-panel textarea{resize:vertical}.standard-requirements{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}.standard-requirements>button{justify-self:start}
+.standard-form .standard-actions{justify-content:flex-end}.baseline-requirements{background:var(--surface-subtle);border-left:3px solid var(--accent);padding:14px;margin:4px 0 12px;overflow-wrap:anywhere}
+.baseline-requirements ol{padding-left:20px;margin:8px 0}.baseline-requirements p{margin:6px 0;font-size:.85rem}.work-context{padding:16px 18px;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin:16px 0}
+.work-context h3{margin:0 0 10px;font-size:1rem}.work-context p{margin:8px 0;overflow-wrap:anywhere}.work-context p strong{display:block;font-size:.8rem;color:var(--muted);margin-bottom:3px}.work-context-copy{white-space:pre-wrap;overflow-wrap:anywhere}.register-site{font-weight:600;color:var(--ink)}
+@media(max-width:700px){.standard-form,.standard-item,.standards-empty{padding:16px}.standards-heading button{width:100%}.standard-item-heading{display:block}.standard-item-heading .standard-actions{margin-top:12px}.standard-form .standard-actions button{flex:1}.standard-list-heading{align-items:flex-start}.standard-list-heading .standard-actions{width:100%}.standard-requirements .requirement-row{align-items:flex-end}.work-context{padding:12px}}

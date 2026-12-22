@@ -6,6 +6,7 @@ Use HTTPS and secure cookies. Database and operator bootstrap credentials belong
 
 - BCrypt, session rotation, HttpOnly/SameSite cookies, parameterized SQL. Self-service password changes require the current password, CSRF, a distinct 12-character minimum password (72 UTF-8 byte maximum), and increment a credential version. Previously issued sessions are rejected on their next authenticated request.
 - Administrator-assisted recovery requires current administrator credentials and tenant authorization. It is limited to active, single-tenant, non-admin members; temporary credentials expire in 24 hours, revoke existing sessions and force password change before other API access. Recovery history records actor, target and time, never passwords. Administrators must share temporary credentials privately.
+- Evidence standards are tenant-scoped, administrator-published, immutable and archived rather than edited. Mandatory checklists are copied server-side, validated and scoped by a composite tenant FK; the creation/archive transaction shares the organization lock.
 - Export uses the same tenant/participant filters as the register, bounds results to 5,000 rows without silent truncation and neutralizes spreadsheet formula prefixes.
 - Tenant membership and participant authorization; tenant admin may read the tenant register but cannot accept or offer work for a different participant.
 - Transactional state changes with optimistic revision checks; accepted and cancelled records are locked.
