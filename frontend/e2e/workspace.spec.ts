@@ -423,9 +423,9 @@ test('team standard persists, populates required evidence and survives archival'
  await page.getByRole('button',{name:'Create standard',exact:true}).click();
  await page.getByLabel('Standard name').fill(name);
  await page.getByLabel('Purpose (optional)').fill('Recurring evidence for mechanical maintenance.');
- await page.getByLabel('Checklist item 1').fill('Maintenance report');
+ await page.getByLabel('Checklist item 1',{exact:true}).fill('Maintenance report');
  await page.getByRole('button',{name:'Add checklist item'}).click();
- await page.getByLabel('Checklist item 2').fill('Pressure reading');
+ await page.getByLabel('Checklist item 2',{exact:true}).fill('Pressure reading');
  await page.getByRole('button',{name:'Publish standard'}).click();
  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('standards-desktop.png'),fullPage:true});
@@ -443,7 +443,7 @@ test('team standard persists, populates required evidence and survives archival'
  await page.getByLabel('Evidence standard',{exact:true}).selectOption({label:name});
  await expect(page.getByText('These items cannot be removed',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:'Add requirement'}).click();
- await page.getByLabel('Additional requirement 1').fill('Seal photograph');
+ await page.getByLabel('Additional requirement 1',{exact:true}).fill('Seal photograph');
  await page.getByRole('button',{name:'Review draft'}).click();
  await expect(page.getByText('Pressure reading',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('standard-review.png'),fullPage:true});

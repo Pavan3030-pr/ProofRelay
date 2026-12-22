@@ -27,7 +27,8 @@ export function HandoverDraft({onClose,onSaved,organization,user}:{onClose:()=>v
    e.preventDefault();setError('');
    if(receiver.trim().toLowerCase()===user.email.toLowerCase()){setError('Choose a receiver other than yourself.');return}
    if(standardId&&!standard){setError('Select an active evidence standard or start from scratch.');return}
-   if(combined.length<1||combined.length>20||combined.some(r=>!r)||new Set(combined.map(r=>r.toLowerCase())).size!==combined.length){setError('Use 1–20 distinct, non-empty evidence requirements, including standard items.');return}
+   if(combined.length<1||combined.length>20||combined.some(r=>!r)){setError('Use 1–20 non-empty evidence requirements, including standard items.');return}
+   if(new Set(combined.map(r=>r.toLowerCase())).size!==combined.length){setError('Use a distinct description for each evidence requirement, including standard items.');return}
    if(target&&!(new Date(target).getTime()>Date.now())){setError('Choose an acceptance target in the future.');return}
    if(title.trim()&&receiver.trim())setReview(true);else setError('Complete the title, receiver and evidence requirements.');
   }}>
