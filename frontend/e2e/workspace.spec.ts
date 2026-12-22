@@ -406,5 +406,5 @@ test('administrator recovery revokes active sessions and forces restricted membe
   await member.getByRole('button',{name:'Change password',exact:true}).click();
   await expect(member.getByText('Password changed. Sign in using your new password.')).toBeVisible();
   await signIn(replacement);await expect(member.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
- }finally{await context.close()}
+ }finally{await context.close().catch(()=>{})}
 });

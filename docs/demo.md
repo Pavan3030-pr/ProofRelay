@@ -9,8 +9,8 @@ Use a dedicated demo organization with synthetic files. Public landing: https://
 | 0:35–0:55 | Show offer disabled until proof attached; attach a real text/PDF file and open its server-calculated SHA-256. Offer. |
 | 0:55–1:15 | Sign in as receiver separately. Inspect evidence, return with specific reason. Show sender still owns the work. |
 | 1:15–1:35 | Sender refreshes, sees returned reason, attaches corrected revision and re-offers. Receiver accepts. Owner changes and record locks. |
-| 1:35–1:50 | Show activity timeline, prior revision and GitHub test workflow. Explain how checking version inside a database transaction prevents a stale browser from overriding newer decisions. |
-| 1:50–2:00 | Explain honest scope (human evidence verification, free host limits), then share repository and live link. Point out Account security and how old sessions are revoked after a password change. |
+| 1:35–1:50 | Show activity timeline, prior revision, acceptance receipt and Export matching CSV. Explain how checking version inside a database transaction prevents a stale browser from overriding newer decisions. |
+| 1:50–2:00 | Explain honest scope (human evidence verification, free host limits), then share repository and live link. Point out Member directory recovery and Account security: temporary credentials expire and block access until changed; previous sessions are revoked. |
 
 ## Ownership practice
 
@@ -29,3 +29,7 @@ Actual build issue demonstrated: duplicate status label prevented the TypeScript
 ## Latest release debugging story
 
 The old register limited every result to 100 records without a way to reach older work. The replacement applies tenant/participant authorization, server-side filters, complete counts and stable pagination in a consistent PostgreSQL snapshot. An integration fixture of 106 records proves the old capacity limitation is gone. The first iteration failed compilation because a parameter named `org` shadowed a fully qualified enum expression; the fix imports the enum explicitly. A later browser test found that the password-change success URL lost its query when the login page was restricted; the final fix explicitly permits the login route while leaving CSRF enforcement intact. These are actual development failures, not fabricated product incidents.
+
+### Additional operational walkthrough
+
+In a dedicated synthetic test organization, filter the handover register (including deadline and queue) and export matching CSV from a later page; the report includes every matching record, not just the current page. For administrator-assisted member recovery, select a synthetic technician in Member directory, confirm the administrator password, generate a temporary password, and share it securely. Sign in separately with that temporary credential, verify the required password-change screen, then choose a new credential. The old session and temporary credential no longer grant access. Do not reset a real member account for a recording.

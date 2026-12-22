@@ -122,3 +122,5 @@ dialog{width:min(440px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 .register-results-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .register-results-bar .register-count{margin:0}
 .export-register{white-space:normal}
+
+.directory-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.directory-content>table td:first-child{overflow-wrap:anywhere}.directory-content>table .member-actions button{white-space:normal}.directory-tools button{font-size:.82rem}
