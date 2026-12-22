@@ -10,7 +10,7 @@ test('administrator workspace lifecycle',async({page},info)=>{
  await expect(page).toHaveURL('http://localhost:5173/');
  await expect(page.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Member directory'}).click();
- await expect(page.getByRole('heading',{name:'Browser test organization'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Member directory'})).toBeVisible();
  await page.screenshot({path:info.outputPath('workspace.png'),fullPage:true});
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
  const email='member-'+Date.now()+'@example.test';
@@ -95,7 +95,7 @@ for(const width of [390,768])test('authenticated workspace responsive '+width,as
  await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
  await page.getByRole('button',{name:'Member directory'}).click();
- await expect(page.getByRole('heading',{name:'Browser test organization'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Member directory'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('directory-'+width+'.png'),fullPage:true});
  await page.getByRole('button',{name:'Handovers',exact:true}).click();
@@ -110,12 +110,12 @@ for(const width of [390,768])test('authenticated workspace responsive '+width,as
 for(const width of [390,768,1440])test('commercial landing navigation '+width,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto('http://localhost:5173');
- await expect(page.getByRole('heading',{name:/Responsibility,\s*accounted for/})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/Work done.\s*Ownership clear./})).toBeVisible();
  await expect(page.getByText('Illustrative record / 024')).toBeVisible();
  await expect(page.getByText('Authorised teams create persistent handovers,',{exact:false})).toBeVisible();
- await page.locator('.precision-actions').getByRole('link',{name:'How it works'}).click();
+ await page.locator('.public-navigation').getByRole('link',{name:'How it works'}).click();
  await expect(page).toHaveURL(/#handover-standard$/);
- await expect(page.getByRole('heading',{name:'One record. Three decisions.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/One record.\s*Three decisions./})).toBeVisible();
  await page.locator('.public-navigation').getByRole('link',{name:'Sign in',exact:true}).click();
  await expect(page.getByLabel('Work email')).toBeVisible();
 });
@@ -440,7 +440,7 @@ test('team standard persists, populates required evidence and survives archival'
  await page.getByLabel('Site or asset (optional)').fill(site);
  await page.getByLabel('Work context (optional)').fill(context);
  await page.getByLabel('Proposed receiver email').fill(email);
- await page.getByLabel('Evidence standard',{exact:true}).selectOption({label:name});
+ await page.getByRole('combobox',{name:'Evidence standard',exact:true}).selectOption({label:name});
  await expect(page.getByText('These items cannot be removed',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:'Add requirement'}).click();
  await page.getByLabel('Additional requirement 1',{exact:true}).fill('Seal photograph');
@@ -465,4 +465,16 @@ test('team standard persists, populates required evidence and survives archival'
  await page.getByRole('button',{name:title,exact:true}).click();
  await expect(page.getByRole('region',{name:'Work context'})).toContainText(name);
  await expect(page.getByText('0 of 3 requirements attached')).toBeVisible();
+});
+
+for(const width of [390,1440])test('sign-in design and accessibility '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto('http://localhost:5173/login');
+ await expect(page.getByRole('heading',{name:'Sign in to your workspace'})).toBeVisible();
+ await expect(page.getByRole('textbox',{name:'Work email'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.evaluate(()=>document.fonts.ready);
+ await page.screenshot({path:info.outputPath('sign-in-'+width+'.png'),fullPage:true});
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
 });
