@@ -34,7 +34,7 @@ export function Invitations({organization,user}:{organization:string;user:Sessio
    finally{setBusy(false);}
   }}>
    <label>Invited email<input name="invited-email" type="email" required maxLength={254} autoComplete="email" disabled={busy}/></label>
-   <label>Invitation role<select name="invite-role" disabled={busy}><option>TECHNICIAN</option><option>SUPERVISOR</option></select></label>
+   <label>Invitation role<select aria-label="Invitation role" name="invite-role" disabled={busy}><option>TECHNICIAN</option><option>SUPERVISOR</option></select></label>
    <button className="primary" disabled={busy||loading||uncertain}>{busy?'Creating…':'Create invitation'}</button>
   </form>}
   <div className="invitation-list-heading"><h3>Pending invitations</h3><button type="button" disabled={loading||busy} onClick={()=>{setError('');void refresh()}}>Refresh invitations</button></div>
