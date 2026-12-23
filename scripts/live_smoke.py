@@ -121,7 +121,16 @@ def main():
     base = f"/api/organizations/{org}"
     assert admin.get(base+"/handovers/register")["totalMatches"] == 0
     print("PASS: public signup, anonymous protection, sign-in and isolated empty ADMIN workspace")
-    admin.post(base+"/members", {"email":receiver,"password":receiver_password,"role":"SUPERVISOR"}, session, 201)
+    invitation = admin.post(base+"/invitations", {"email":receiver,"role":"SUPERVISOR"}, session, 201)
+    assert admin.get(base+"/invitations")[0]["email"] == receiver
+    other = Client()
+    meta, _ = other.form("/join", {"_csrf":other.csrf("/join"),"email":receiver,
+        "code":invitation["code"],"password":receiver_password,"confirmation":receiver_password},expected=303)
+    assert "joined=1" in meta["Location"]
+    assert admin.get(base+"/invitations") == []
+    receiver_session = other.login(receiver,receiver_password)
+    assert other.get("/api/organizations")[0]["role"] == "SUPERVISOR"
+    print("PASS: one-time invitation, private teammate password, tenant and role assignment")
     created = admin.post(base+"/handovers", {"title":"Synthetic release smoke pump inspection","receiver":receiver,
                          "site":"TEST DATA ONLY","requirements":["Report"]},session,201)
     path = base+"/handovers/"+created["id"]
@@ -132,8 +141,6 @@ def main():
     assert current["requirements"][0]["evidence"]["digest"] == hashlib.sha256(first_bytes).hexdigest()
     offered = admin.post(path+"/actions", {"version":current["version"],"action":"offer"},session)
     assert offered["status"] == "OFFERED" and offered["owner"] == email
-    other = Client()
-    receiver_session = other.login(receiver,receiver_password)
     received = other.get(path)
     corrected = other.post(path+"/actions", {"version":received["version"],"action":"return","reason":"Synthetic QA correction"},receiver_session)
     assert corrected["status"] == "RETURNED" and corrected["owner"] == email and corrected["requirements"][0]["evidence"] is None
@@ -150,12 +157,25 @@ def main():
     print("PASS: teammate, draft, upload, offer, correction, new revision, acceptance, exact download and receipt")
     admin.logout(session)
     signed_again = Client()
-    signed_again.login(email,password)
+    new_session = signed_again.login(email,password)
     persisted = signed_again.get(path)
     assert persisted["status"] == "ACCEPTED" and persisted["owner"] == receiver
     register = signed_again.get(base+"/handovers/register")
     assert register["totalMatches"] == 1 and register["records"][0]["id"] == created["id"]
     print(f"PASS: sign-out, fresh sign-in, persisted accepted handover and register; {len(persisted['events'])} events")
+    recovery = signed_again.post("/api/account/recovery-code", {"currentPassword":password},new_session)
+    assert recovery["status"]["configured"] and len(recovery["code"]) == 43
+    assert "code" not in signed_again.get("/api/account/recovery-code")
+    forgotten = Client()
+    replacement_password = secrets.token_urlsafe(32)
+    metadata, _ = forgotten.form("/recover", {"_csrf":forgotten.csrf("/recover"),"email":email,
+        "code":recovery["code"],"password":replacement_password,"confirmation":replacement_password},expected=303)
+    assert "passwordChanged=1" in metadata["Location"]
+    signed_again.request("/api/session",expected=401)
+    forgotten.login(email,replacement_password)
+    assert not forgotten.get("/api/account/recovery-code")["configured"]
+    assert forgotten.get(path)["status"] == "ACCEPTED"
+    print("PASS: administrator recovery, old-session revocation, consumed code and retained accepted record")
     print("Synthetic test workspace retained. No test credentials or tokens emitted.")
 
 if __name__ == "__main__":
