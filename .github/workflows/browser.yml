@@ -5,6 +5,12 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
+    # Each suite gets an independent database and production-package process.
+    # Do not weaken authentication rate limits to accommodate one CI source IP.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, identity]
     services:
       postgres:
         image: postgres:16
@@ -52,11 +58,19 @@ jobs:
       - working-directory: frontend
         run: npx playwright install --with-deps chromium
       - working-directory: frontend
-        run: npm run test:e2e
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          pattern='new user signs up|account security changes|administrator recovery'
+          if [ "$SUITE" = identity ]; then
+            npm run test:e2e -- --grep "$pattern"
+          else
+            npm run test:e2e -- --grep-invert "$pattern"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.suite }}
           path: |
             frontend/test-results
             frontend/playwright-report
