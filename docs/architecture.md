@@ -4,7 +4,7 @@ ProofRelay uses a modular monolith: a small maintenance team needs consistency o
 
 ## Runtime
 
-Browser (React + TypeScript) → HTTPS → Spring Boot / Spring Security → PostgreSQL 16. Production container embeds frontend assets in the Boot application; the local Nginx/Vite development modes proxy API and session routes on the same origin.
+Production: Browser → Vercel (React + TypeScript static build) → same-origin HTTPS rewrites for `/api/*`, `/login`, `/signup`, `/recover`, `/join`, `/logout` → Render (Spring Boot / Spring Security) → PostgreSQL. The primary public origin is https://proofrelay-mauve.vercel.app; https://proofrelay.onrender.com remains a backend endpoint and direct fallback. Vercel builds `frontend/` from `main`, with no database credentials in the frontend. The direct Render container also embeds the frontend assets for fallback and packaged browser tests. Local Nginx/Vite modes proxy API and session routes on the same origin.
 
 | Module | Responsibility |
 |---|---|
@@ -42,7 +42,7 @@ Tenant membership checked for all operations, and record access limited to parti
 
 ## Decisions
 
-- One Spring/React service in production: shared origin, no cross-origin cookie complexity.
+- Separate frontend and backend hosts, with one public browser origin: Vercel external rewrites keep cookies host-only, Secure, HttpOnly and SameSite=Lax; Spring CSRF protection stays enabled. Auth redirects are relative and sensitive responses are no-store. Existing Render-host cookies are not transferred to Vercel. No CORS relaxation or client-side database access is needed.
 - PostgreSQL bytea for small capped evidence rather than a second paid storage service.
 - No AI dependency: deterministic rules for responsibility transfer.
 - Free demo hosting is not production capacity: cold starts, storage and compute limits, per-instance session/rate limiting, malware scanning and backups require review before customer production usage.
