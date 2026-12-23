@@ -32,8 +32,8 @@ export function Landing(){return <div className="relay-home" id="primary-content
    <p className="relay-audience">For maintenance and operations teams</p>
    <h1>Work done.<br/><em>Ownership clear.</em></h1>
    <p className="relay-lead">Finish the job without leaving responsibility in limbo. ProofRelay brings evidence, review and acceptance into one dependable handover.</p>
-   <div className="precision-actions relay-actions"><a className="primary" href="#product-preview">Try interactive preview <span aria-hidden="true">↗</span></a><a className="secondary-link" href="/login">Sign in to workspace <span aria-hidden="true">→</span></a></div>
-   <p className="relay-try-note">Explore a sample handover without an account.</p>
+   <div className="precision-actions relay-actions"><a className="primary" href="/signup">Create your workspace <span aria-hidden="true">↗</span></a><a className="secondary-link" href="#product-preview">Try interactive preview <span aria-hidden="true">→</span></a></div>
+   <p className="relay-try-note">Already have access? <a href="/login">Sign in to workspace</a>. The interactive preview needs no account.</p>
   </div>
   <TransferIllustration/>
  </section>
@@ -43,6 +43,6 @@ export function Landing(){return <div className="relay-home" id="primary-content
   <ol className="relay-process-list">{outcomes.map((item,index)=><li key={item.title}><span className="step-marker" aria-hidden="true">{item.symbol}</span><h3>{['Prepare','Review','Accept'][index]}</h3><strong>{item.title}</strong><p>{item.text}</p></li>)}</ol>
  </section>
  <ProductPreview/>
- <section className="relay-closing"><div><p className="section-label">Built for accountable teams</p><h2>The next shift deserves <em>a clear start.</em></h2><p>Authorised teams create persistent handovers, attach real evidence, record decisions and download acceptance receipts.</p></div><a className="primary" href="/login">Access workspace <span aria-hidden="true">↗</span></a></section>
+ <section className="relay-closing"><div><p className="section-label">Built for accountable teams</p><h2>The next shift deserves <em>a clear start.</em></h2><p>Authorised teams create persistent handovers, attach real evidence, record decisions and download acceptance receipts.</p></div><a className="primary" href="/signup">Create an account <span aria-hidden="true">↗</span></a></section>
  <footer className="relay-footer"><strong>ProofRelay</strong><p>Evidence-backed operational handovers.</p><a href="#product-preview">Try the preview</a></footer>
  </div>}

@@ -12,6 +12,17 @@ class RequestRateLimitFilterTest {
  login.setServletPath("/login");
  assertTrue(RequestRateLimitFilter.credentialAttempt(login));
  }
+ @Test void publicRegistrationHasIndependentRateLimit() throws Exception {
+  var filter=new RequestRateLimitFilter();
+  for(int i=0;i<6;i++){
+   var request=new org.springframework.mock.web.MockHttpServletRequest("POST","/signup");
+   request.setServletPath("/signup");
+   var response=new org.springframework.mock.web.MockHttpServletResponse();
+   filter.doFilter(request,response,(req,res)->{});
+   assertEquals(i<5?200:429,response.getStatus());
+   if(i==5){assertEquals("60",response.getHeader("Retry-After"));assertTrue(response.getContentAsString().contains("Too many registration attempts"));}
+  }
+ }
  @Test void limitsAndResets(){
  var filter=new RequestRateLimitFilter();
  assertTrue(filter.allow("a",1,2));
