@@ -62,7 +62,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: |
           pattern='new user signs up|account security changes|administrator recovery'
-          recovery='account security recovery code'
+          recovery='account security recovery code|teammate invitation'
           if [ "$SUITE" = identity ]; then
             npm run test:e2e -- --grep "$pattern"
           elif [ "$SUITE" = recovery ]; then

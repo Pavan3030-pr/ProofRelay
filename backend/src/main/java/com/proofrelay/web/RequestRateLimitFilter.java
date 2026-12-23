@@ -21,18 +21,19 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
  }
  static boolean credentialAttempt(HttpServletRequest req){
  String authorization=req.getHeader("Authorization");
- return ((req.getServletPath().equals("/login") || req.getServletPath().equals("/api/account/password") || req.getServletPath().equals("/api/account/recovery-code") || req.getServletPath().equals("/recover") || req.getServletPath().matches("/api/organizations/[^/]+/members/[^/]+/password-reset")) && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
+ return ((req.getServletPath().equals("/login") || req.getServletPath().equals("/api/account/password") || req.getServletPath().equals("/api/account/recovery-code") || req.getServletPath().equals("/recover") || req.getServletPath().equals("/join") || req.getServletPath().matches("/api/organizations/[^/]+/invitations") || req.getServletPath().matches("/api/organizations/[^/]+/members/[^/]+/password-reset")) && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
  }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
  boolean signup=req.getServletPath().equals("/signup") && req.getMethod().equals("POST");
  boolean recovery=req.getServletPath().equals("/recover") && req.getMethod().equals("POST");
+ boolean join=req.getServletPath().equals("/join") && req.getMethod().equals("POST");
  boolean login=credentialAttempt(req);
  boolean api=req.getServletPath().startsWith("/api/") && !req.getServletPath().equals("/api/health");
- if((signup||login||api)&&!allow(req.getRemoteAddr()+":"+(signup?"signup":recovery?"recovery":String.valueOf(login)),System.currentTimeMillis()/60000,signup||recovery?5:login?20:300)){
+ if((signup||join||login||api)&&!allow(req.getRemoteAddr()+":"+(signup?"signup":recovery?"recovery":join?"join":String.valueOf(login)),System.currentTimeMillis()/60000,signup||join||recovery?5:login?20:300)){
  res.setStatus(429);res.setHeader("Retry-After","60");res.setHeader("Cache-Control","no-store");
- if(signup||recovery){
+ if(signup||recovery||join){
   res.setContentType("text/html;charset=UTF-8");
-  res.getWriter().write("<!doctype html><html lang='en'><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Try again later | ProofRelay</title></head><body><main><h1>"+(signup?"Too many registration attempts":"Too many recovery attempts")+"</h1><p>Please wait one minute before trying again.</p><a href='"+(signup?"/signup":"/recover")+"'>Try again</a> · <a href='/login'>Sign in</a></main></body></html>");return;
+  res.getWriter().write("<!doctype html><html lang='en'><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Try again later | ProofRelay</title></head><body><main><h1>"+(signup?"Too many registration attempts":join?"Too many invitation attempts":"Too many recovery attempts")+"</h1><p>Please wait one minute before trying again.</p><a href='"+(signup?"/signup":join?"/join":"/recover")+"'>Try again</a> · <a href='/login'>Sign in</a></main></body></html>");return;
  }
  res.setContentType("application/problem+json");
  res.getWriter().write("{\"status\":429,\"title\":\"Too Many Requests\"}");return;

@@ -659,3 +659,48 @@ test('account security recovery code restores a new administrator on mobile',asy
   await p.screenshot({path:info.outputPath('recovery-code-settings-mobile.png'),fullPage:true});
  }finally{await offline.close();}
 });
+
+test('teammate invitation lets the receiver choose a private password and join',async({page,browser},info)=>{
+ const email='invited-'+Date.now()+'@example.test',password='ci-invitation-password-123';
+ await page.goto('http://localhost:5173/login');
+ await page.getByLabel('Work email').fill('admin@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('ci-browser-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Member directory'}).click();
+ await page.getByLabel('Invited email',{exact:true}).fill(email);
+ await page.getByLabel('Invitation role',{exact:true}).selectOption('SUPERVISOR');
+ await page.getByRole('button',{name:'Create invitation'}).click();
+ const secret=page.getByLabel('One-time invitation code',{exact:true});
+ await expect(secret).toBeVisible();
+ const code=await secret.inputValue();expect(code).toHaveLength(43);
+ await page.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(secret).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Revoke invitation for '+email})).toBeVisible();
+ const context=await browser.newContext({viewport:{width:390,height:900}});
+ try{
+  const member=await context.newPage();
+  await member.goto('http://localhost:5173/login');
+  await member.getByRole('link',{name:'Use an invitation code'}).click();
+  await expect(member.getByRole('heading',{name:'Join your workspace'})).toBeVisible();
+  expect(await member.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page:member}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+  await member.screenshot({path:info.outputPath('join-workspace-mobile.png'),fullPage:true});
+  await member.getByLabel('Invited work email').fill(email);
+  await member.getByLabel('Invitation code',{exact:true}).fill(code);
+  await member.getByLabel('Password',{exact:true}).fill(password);
+  await member.getByLabel('Confirm password').fill(password);
+  await member.getByRole('button',{name:'Join workspace'}).click();
+  await expect(member.getByRole('status')).toContainText('Invitation accepted.');
+  await member.getByLabel('Work email').fill(email);
+  await member.getByLabel('Password',{exact:true}).fill(password);
+  await member.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(member.getByRole('heading',{name:'Handovers',exact:true})).toBeVisible();
+  const orgs=await (await member.request.get('http://localhost:5173/api/organizations')).json();
+  expect(orgs).toHaveLength(1);expect(orgs[0].role).toBe('SUPERVISOR');
+  await page.getByRole('button',{name:'Refresh invitations'}).click();
+  await expect(page.getByRole('button',{name:'Revoke invitation for '+email})).toHaveCount(0);
+  await page.getByRole('button',{name:'Refresh members'}).click();
+  await expect(page.getByRole('row').filter({hasText:email})).toContainText('SUPERVISOR');
+  await page.screenshot({path:info.outputPath('invitation-member-directory.png'),fullPage:true});
+ }finally{await context.close()}
+});
