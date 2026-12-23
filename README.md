@@ -4,9 +4,9 @@
 
 A completed task is not the same as an accepted handover. ProofRelay keeps responsibility with the current owner until a named receiver explicitly accepts the required evidence. This is a runnable KALNYX Build Challenge entry (KX-010), not an AI chatbot.
 
-**Live application:** [proofrelay.onrender.com](https://proofrelay.onrender.com) · [Process health](https://proofrelay.onrender.com/api/health) · [Database readiness](https://proofrelay.onrender.com/api/ready)
+**Live application (Vercel):** [proofrelay-mauve.vercel.app](https://proofrelay-mauve.vercel.app) · **Backend (Render):** [Process health](https://proofrelay.onrender.com/api/health) · [Database readiness](https://proofrelay.onrender.com/api/ready) · [Direct fallback](https://proofrelay.onrender.com)
 
-The live workspace is access-controlled. Judges can try the [interactive public preview](https://proofrelay.onrender.com/#product-preview) using synthetic sample data without logging in. For the persisted workflow, [create your own workspace](https://proofrelay.onrender.com/signup), sign in, invite a teammate from the Member directory, and prepare your first handover. Self-service registration creates an isolated organization with its own administrator; it never joins an existing team. Render free hosting sleeps after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
+The live workspace is access-controlled. Judges can try the [interactive public preview](https://proofrelay-mauve.vercel.app/#product-preview) using synthetic sample data without logging in. For the persisted workflow, [create your own workspace](https://proofrelay-mauve.vercel.app/signup), sign in, invite a teammate from the Member directory, and prepare your first handover. Self-service registration creates an isolated organization with its own administrator; it never joins an existing team. The Vercel frontend is statically hosted; the free Render backend can sleep after inactivity. If it is waking, allow up to two minutes and refresh the page; the persisted PostgreSQL data is retained. For judging, open the app before the walkthrough.
 
 ## Product workflow
 
@@ -41,17 +41,18 @@ Explore additional authentic captures: [Interactive preview](docs/screenshots/re
 
 [Signup at 320px](docs/screenshots/redesign/signup-320.webp) · [Latest production-package screenshots and report](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51213150950/artifacts/17612960978)
 
-**Latest application release gates:** [39 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771166) · [24 packaged browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771171). All passed, including account recovery and private teammate onboarding. Live Render deployment `dep-dcli5rss728c739kes60` runs [d3f410b](https://github.com/Pavan3030-pr/ProofRelay/commit/d3f410b18dd5e7aa2b670e2b4e0bc12b5fdefed9).
+**Latest application release gates:** [39 backend tests](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771166) · [24 packaged browser scenarios](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112) · [Dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771171). All passed, including account recovery and private teammate onboarding. The split-host update passed [40 backend tests and the frontend build](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51305449149) plus [dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51305449099). Live Render deployment `dep-dclprbbl550s73bj0mi0` runs [0d53f0a](https://github.com/Pavan3030-pr/ProofRelay/commit/0d53f0aa3af62cad8e1bfef33e2460cd59ad81be).
 
 **Account lifecycle screenshots:** [Actual browser screenshots and passing recovery/invitation report](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112/artifacts/17614352541), including the updated member directory, mobile join, recovery and account security screens.
 
-**Production smoke:** [Live synthetic production smoke](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51218427006) verified signup, a teammate accepting an invitation, corrected evidence, acceptance, byte-for-byte download, receipt, fresh sign-in, and administrator recovery with old-session invalidation. See the [design system](docs/design-system.md) and [verification report](docs/verification.md).
+**Production smoke (Vercel → Render):** [Live synthetic production smoke, passing repeat](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51305131707) verified signup, a teammate accepting an invitation, corrected evidence, acceptance, byte-for-byte download, receipt, fresh sign-in, and administrator recovery with old-session invalidation. See the [design system](docs/design-system.md) and [verification report](docs/verification.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    B[Browser / React + TypeScript] -->|Same-origin HTTPS + session CSRF| S[Spring Boot Java 21]
+    B[Browser] -->|HTTPS| V[Vercel / React + TypeScript]
+    V -->|Same-origin API and auth rewrites| S[Render / Spring Boot Java 21]
     S --> A[Identity and tenant roles]
     S --> H[Handover orchestration]
     H --> D[Pure Java state machine]
@@ -62,7 +63,7 @@ flowchart LR
 
 - **Backend:** Java 21, Spring Boot, Spring JDBC, Spring Security, Flyway, PostgreSQL.
 - **Frontend:** React 19, TypeScript, Vite; responsive operational register, personal action queues, evidence inspection and downloadable acceptance receipts.
-- **Deployment:** root multi-stage Docker image packages frontend and backend on one origin. No paid AI or external model dependency.
+- **Deployment:** Vercel builds `frontend/` as a static Vite app; same-origin authentication and API rewrites reach the free Render Spring Boot service. Render's Docker image retains a packaged frontend for direct fallback and CI. Host-only sessions remain secure; sign in again when switching origins. No paid AI or external model dependency.
 - **Testing:** JUnit and PostgreSQL integration tests; real Playwright browser sessions on the packaged Spring Boot application and axe accessibility checks; GitHub Actions build, browser and dependency workflows. An eight-way concurrent CI sample measured p95 of 31 ms across 48 database register reads (240 fixtures, 180 visible), and 56 ms across 24 authenticated HTTP register reads. These are isolated CI measurements, not production throughput or SLA claims.
 
 ## Run locally
