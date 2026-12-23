@@ -13,7 +13,9 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-BASE = "https://proofrelay.onrender.com"
+FRONTEND = "https://proofrelay-mauve.vercel.app"
+BACKEND = "https://proofrelay.onrender.com"
+BASE = FRONTEND
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -47,6 +49,12 @@ class Client:
             status, metadata, data = response.code, response.headers, response.read()
         if status != expected:
             raise RuntimeError(f"{req.get_method()} {path}: expected HTTP {expected}, received {status}")
+        if 300 <= status < 400 and metadata.get("Location"):
+            target = urllib.parse.urlsplit(urllib.parse.urljoin(BASE, metadata["Location"]))
+            origin = urllib.parse.urlsplit(BASE)
+            assert (target.scheme, target.netloc) == (origin.scheme, origin.netloc), "Unexpected cross-origin redirect"
+        if path.startswith("/api/") or path.split("?")[0] in {"/signup", "/login", "/join", "/recover", "/logout"}:
+            assert "no-store" in metadata.get("Cache-Control", "").lower(), "Sensitive response must not be cached"
         return metadata, data
 
     def csrf(self, path):
@@ -93,7 +101,11 @@ def evidence(client, path, requirement, version, content, session):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--create-test-workspace", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--base-url", choices=[FRONTEND, BACKEND], default=FRONTEND)
+    args = parser.parse_args()
+    global BASE
+    BASE = args.base_url
+    print(f"Testing {BASE}")
     # Warm only the read-only readiness endpoint; never blindly retry a mutation.
     admin = Client()
     for attempt in range(3):
@@ -104,6 +116,10 @@ def main():
             if attempt == 2:
                 raise
             time.sleep(10)
+    home_headers, home = admin.request("/", headers={"Accept":"text/html"})
+    assert b'id="root"' in home and b"/assets/" in home, "Vite application entry was not served"
+    if BASE == FRONTEND:
+        assert home_headers.get("x-vercel-id"), "Expected Vercel frontend response"
     admin.request("/api/session", expected=401)
     marker = secrets.token_hex(6)
     email = f"live-qa-{marker}@example.test"
