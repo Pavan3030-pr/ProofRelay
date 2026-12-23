@@ -1,0 +1,22 @@
+name: Live signup and handover smoke
+# Intentionally not on every source or documentation change; each run creates one
+# isolated synthetic workspace in the live demo (or choose workflow_dispatch).
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/live_smoke.py
+      - .github/workflows/live-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/live_smoke.py --create-test-workspace
