@@ -52,6 +52,27 @@ class IdentityIntegrationTest {
  var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login").session(session).param("username",email).param("password",password).param(csrf.getParameterName(),csrf.getToken())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is3xxRedirection()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/")).andReturn();
  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/organizations/"+tenant+"/membership").session((org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
  }
+ @Test void loginFailureAndLogoutPreserveFrontendOrigin() throws Exception {
+  String email=UUID.randomUUID()+"@example.test",password="integration-password-123";
+  provisioner.createOrganization("Proxy redirect test",email,password);
+  var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")).andReturn();
+  var csrf=(org.springframework.security.web.csrf.CsrfToken)page.getRequest().getAttribute("_csrf");
+  var session=(org.springframework.mock.web.MockHttpSession)page.getRequest().getSession(false);
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login")
+    .session(session).header("X-Forwarded-Host","backend.example.test").header("X-Forwarded-Proto","https")
+    .param("username",email).param("password","incorrect").param(csrf.getParameterName(),csrf.getToken()))
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isFound())
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Location","/login?error"));
+  var signed=loginSession(email,password);
+  var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session").session(signed)).andReturn();
+  var token=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/logout").session(signed)
+    .header("X-Forwarded-Host","backend.example.test").header("X-Forwarded-Proto","https")
+    .header(token.get("csrfHeader").asText(),token.get("csrfToken").asText()))
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isFound())
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Location","/"));
+  assertTrue(signed.isInvalid());
+ }
  @Test void rejectsWeakPassword(){
  assertThrows(IllegalArgumentException.class,()->provisioner.createOrganization("Test","test@example.test","short"));
  }
