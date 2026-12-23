@@ -25,7 +25,7 @@ public class CredentialService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"The current password is incorrect.");
         if(encoder.matches(replacement,rows.getFirst()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a password different from your current password.");
-        jdbc.update("update account set password_hash=?,credential_version=credential_version+1,password_change_required=false,temporary_password_expires_at=null where email=?",
+        jdbc.update("update account set password_hash=?,credential_version=credential_version+1,password_change_required=false,temporary_password_expires_at=null,recovery_code_hash=null,recovery_code_created_at=null where email=?",
             encoder.encode(replacement),email);
     }
 }

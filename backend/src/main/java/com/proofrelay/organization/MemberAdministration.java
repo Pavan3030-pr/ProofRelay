@@ -58,7 +58,7 @@ public class MemberAdministration {
   if(targets.size()!=1)throw new org.springframework.security.access.AccessDeniedException("Member is not eligible for this recovery operation.");
   if(encoder.matches(temporaryPassword,targets.getFirst()) || encoder.matches(temporaryPassword,(String)administrator.getFirst()[1]))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose a distinct temporary password.");
-  jdbc.update("update account set password_hash=?,credential_version=credential_version+1,password_change_required=true,temporary_password_expires_at=now()+interval '24 hours' where id=?",
+  jdbc.update("update account set password_hash=?,credential_version=credential_version+1,password_change_required=true,temporary_password_expires_at=now()+interval '24 hours',recovery_code_hash=null,recovery_code_created_at=null where id=?",
       encoder.encode(temporaryPassword),target);
   jdbc.update("insert into account_recovery_event(id,organization_id,actor_id,target_id) values(?,?,?,?)",UUID.randomUUID(),org,actorId,target);
  }

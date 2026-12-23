@@ -345,3 +345,12 @@ h1[tabindex="-1"]:focus-visible,h2[tabindex="-1"]:focus-visible{outline:2px soli
 @media(max-width:360px){.relay-hero h1{font-size:40px}.public-navigation{gap:8px}.public-navigation .nav-signin{padding:8px 10px}.nav-action{font-size:12px}.queue-item{padding:10px}}
 
 .relay-try-note a{color:var(--accent);font-weight:700;text-underline-offset:3px}.first-run{max-width:460px;margin:22px auto 0;padding:18px;border-top:1px solid var(--line)}.first-run h3{color:var(--ink);margin:0 0 6px;font-size:18px}.first-run p{margin:0}
+
+/* Account recovery shares the workspace form system; secrets wrap safely on small screens. */
+.recovery-code-status{border:1px solid var(--line);border-radius:8px;padding:15px;background:var(--paper)}
+.recovery-code-status p,.recovery-secret p{margin:6px 0 0;color:var(--muted)}
+.recovery-code-form,.recovery-secret{display:grid;gap:13px;min-width:0}
+.recovery-secret{border:1px solid var(--line);border-radius:8px;padding:16px;background:#f7e8d1}
+.recovery-secret h3{margin:0;font-size:16px}
+.recovery-secret input{font-family:ui-monospace,monospace;width:100%;min-width:0;font-size:14px}
+.recovery-code-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}

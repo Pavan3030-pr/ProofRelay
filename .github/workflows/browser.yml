@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, identity]
+        suite: [core, identity, recovery]
     services:
       postgres:
         image: postgres:16
@@ -62,10 +62,13 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: |
           pattern='new user signs up|account security changes|administrator recovery'
+          recovery='account security recovery code'
           if [ "$SUITE" = identity ]; then
             npm run test:e2e -- --grep "$pattern"
+          elif [ "$SUITE" = recovery ]; then
+            npm run test:e2e -- --grep "$recovery"
           else
-            npm run test:e2e -- --grep-invert "$pattern"
+            npm run test:e2e -- --grep-invert "$pattern|$recovery"
           fi
       - uses: actions/upload-artifact@v4
         if: always()

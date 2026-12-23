@@ -608,3 +608,54 @@ test('new user signs up, onboards a teammate, persists a handover and signs in a
  await expect(page.getByRole('row').filter({hasText:title})).toBeVisible();
  await page.screenshot({path:info.outputPath('first-persisted-handover.png'),fullPage:true});
 });
+
+test('account security recovery code restores a new administrator on mobile',async({page,browser},info)=>{
+ const email='offline-recovery-'+Date.now()+'@example.test',old='ci-recovery-original-123',replacement='ci-recovery-replacement-456';
+ await page.setViewportSize({width:390,height:900});
+ await page.goto('http://localhost:5173/signup');
+ await page.getByLabel('Workspace name').fill('Offline recovery test');
+ await page.getByLabel('Work email').fill(email);
+ await page.getByLabel('Password',{exact:true}).fill(old);
+ await page.getByLabel('Confirm password').fill(old);
+ await page.getByRole('button',{name:'Create account',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Workspace created');
+ await page.getByLabel('Work email').fill(email);
+ await page.getByLabel('Password',{exact:true}).fill(old);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'No handovers yet'})).toBeVisible();
+ await page.getByRole('button',{name:'Account security'}).click();
+ await expect(page.getByText('Recovery code not set up')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByLabel('Confirm current password for recovery').fill(old);
+ await page.getByRole('button',{name:'Generate recovery code'}).click();
+ await expect(page.getByLabel('One-time recovery code',{exact:true})).toBeVisible();
+ const code=await page.getByLabel('One-time recovery code',{exact:true}).inputValue();
+ expect(code).toHaveLength(43);
+ await page.getByRole('button',{name:'I saved my code'}).click();
+ await expect(page.getByLabel('One-time recovery code',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('Recovery code configured')).toBeVisible();
+ const offline=await browser.newContext({viewport:{width:390,height:900}});
+ try{
+  const p=await offline.newPage();
+  await p.goto('http://localhost:5173/login');
+  await p.getByRole('link',{name:'Recover your account'}).click();
+  await expect(p.getByRole('heading',{name:'Recover your account'})).toBeVisible();
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page:p}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations).toEqual([]);
+  await p.screenshot({path:info.outputPath('recover-account-mobile.png'),fullPage:true});
+  await p.getByLabel('Work email').fill(email);
+  await p.getByLabel('Recovery code',{exact:true}).fill(code);
+  await p.getByLabel('New password',{exact:true}).fill(replacement);
+  await p.getByLabel('Confirm new password').fill(replacement);
+  await p.getByRole('button',{name:'Reset password'}).click();
+  await expect(p.getByRole('status')).toContainText('Password changed');
+  expect((await page.request.get('http://localhost:5173/api/session')).status()).toBe(401);
+  await p.getByLabel('Work email').fill(email);
+  await p.getByLabel('Password',{exact:true}).fill(replacement);
+  await p.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(p.getByRole('heading',{name:'No handovers yet'})).toBeVisible();
+  await p.getByRole('button',{name:'Account security'}).click();
+  await expect(p.getByText('Recovery code not set up')).toBeVisible();
+  await p.screenshot({path:info.outputPath('recovery-code-settings-mobile.png'),fullPage:true});
+ }finally{await offline.close();}
+});

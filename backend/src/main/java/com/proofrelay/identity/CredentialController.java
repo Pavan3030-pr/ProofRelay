@@ -11,7 +11,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/account")
 public class CredentialController {
     private final CredentialService credentials;
-    public CredentialController(CredentialService credentials){this.credentials=credentials;}
+    private final RecoveryCodeService recovery;
+    public CredentialController(CredentialService credentials,RecoveryCodeService recovery){this.credentials=credentials;this.recovery=recovery;}
+    public record RecoveryRequest(String currentPassword){}
+    @GetMapping("/recovery-code")
+    public RecoveryCodeService.Status recoveryStatus(Authentication authentication){return recovery.status(authentication.getName());}
+    @PostMapping("/recovery-code")
+    public org.springframework.http.ResponseEntity<RecoveryCodeService.Issued> issueRecovery(@RequestBody RecoveryRequest body,Authentication authentication){
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(recovery.issue(authentication.getName(),body.currentPassword()));
+    }
     public record PasswordChange(String currentPassword,String newPassword){}
     @PostMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -10,7 +10,8 @@ import org.springframework.dao.DuplicateKeyException;
 @RestController
 public class LoginController {
  private final SignupService signup;
- public LoginController(SignupService signup){this.signup=signup;}
+ private final RecoveryCodeService recovery;
+ public LoginController(SignupService signup,RecoveryCodeService recovery){this.signup=signup;this.recovery=recovery;}
  @GetMapping(value="/login",produces="text/html")
  public String login(jakarta.servlet.http.HttpServletRequest request,@RequestParam(name="error",required=false) String error,@RequestParam(name="passwordChanged",required=false) String passwordChanged,@RequestParam(name="registered",required=false) String registered){
   CsrfToken csrf=(CsrfToken)request.getAttribute(CsrfToken.class.getName());
@@ -18,7 +19,7 @@ public class LoginController {
   return page("Sign in", "New team? <a href=\"/signup\">Create an account</a>", """
    <p class="eyebrow">Your organization</p><h1>Sign in to your workspace</h1><p class="intro">Access your handovers, evidence and decisions.</p>%s
    <form method="post" action="/login">%s<label for="email">Work email</label><input id="email" name="username" type="email" autocomplete="username" required maxlength="254"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required><button>Sign in</button></form>
-   <p class="help">New organization? <a href="/signup">Create your workspace</a>.<br>Joining an existing team? Ask your organization administrator for access.</p>
+   <p class="help"><a href="/recover">Recover your account</a> with your saved recovery code.<br>New organization? <a href="/signup">Create your workspace</a>.<br>Joining an existing team? Ask your organization administrator for access.</p>
    """.formatted(message,hidden(csrf)));
  }
  @GetMapping(value="/signup",produces="text/html")
@@ -42,6 +43,37 @@ public class LoginController {
    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(signupPage(request,organization,email,alert("New workspace registration is currently unavailable. You can still sign in or explore the public preview.")));
   }
  }
+ @GetMapping(value="/recover",produces="text/html")
+ public ResponseEntity<String> recoveryForm(jakarta.servlet.http.HttpServletRequest request,Principal principal){
+  if(principal!=null)return redirect("/");
+  return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(recoveryPage(request,"",""));
+ }
+ @PostMapping(value="/recover",produces="text/html")
+ public ResponseEntity<String> recover(jakarta.servlet.http.HttpServletRequest request,Principal principal,
+    @RequestParam(defaultValue="") String email,@RequestParam(defaultValue="") String code,
+    @RequestParam(defaultValue="") String password,@RequestParam(defaultValue="") String confirmation){
+  if(principal!=null)return redirect("/");
+  try{
+   recovery.recover(email,code,password,confirmation);
+   return redirect("/login?passwordChanged=1");
+  }catch(org.springframework.web.server.ResponseStatusException e){
+   return ResponseEntity.badRequest().cacheControl(org.springframework.http.CacheControl.noStore()).body(recoveryPage(request,email,alert(e.getReason())));
+  }
+ }
+ private static String recoveryPage(jakarta.servlet.http.HttpServletRequest request,String email,String message){
+  CsrfToken csrf=(CsrfToken)request.getAttribute(CsrfToken.class.getName());
+  return page("Recover account","<a href=\"/login\">Back to sign in</a>", """
+   <p class="eyebrow">Account security</p><h1>Recover your account</h1><p class="intro">Use the one-time recovery code you saved in Account security. Your other sessions will be signed out.</p>%s
+   <form method="post" action="/recover">%s
+    <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="%s">
+    <label for="code">Recovery code</label><input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" type="password" required maxlength="43">
+    <label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
+    <p class="field-note">At least 12 characters, up to 72 UTF-8 bytes.</p>
+    <label for="confirmation">Confirm new password</label><input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
+    <button>Reset password</button>
+   </form><p class="help">No recovery code? Contact your organization administrator. ProofRelay does not send password reset emails.</p>
+   """.formatted(message,hidden(csrf),HtmlUtils.htmlEscape(email.substring(0,Math.min(254,email.length())))));
+ }
  private static ResponseEntity<String> redirect(String location){return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(location)).build();}
  private static String alert(String message){return "<p class=\"error\" role=\"alert\">"+HtmlUtils.htmlEscape(message)+"</p>";}
  private static String hidden(CsrfToken csrf){return "<input type=\"hidden\" name=\""+HtmlUtils.htmlEscape(csrf.getParameterName())+"\" value=\""+HtmlUtils.htmlEscape(csrf.getToken())+"\">";}
@@ -53,7 +85,7 @@ public class LoginController {
    <form method="post" action="/signup">%s
     <label for="organization">Workspace name</label><input id="organization" name="organization" autocomplete="organization" required maxlength="160" value="%s" placeholder="e.g. Riverside Maintenance">
     <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="%s" aria-describedby="email-note"><p class="field-note" id="email-note">Used for sign-in; email ownership is not verified in this demo.</p>
-    <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" aria-describedby="password-note"><p class="field-note" id="password-note">At least 12 characters, up to 72 UTF-8 bytes. Save your password securely; email recovery is not available.</p>
+    <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" aria-describedby="password-note"><p class="field-note" id="password-note">At least 12 characters, up to 72 UTF-8 bytes. After signing in, set up a recovery code in Account security.</p>
     <label for="confirmation">Confirm password</label><input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
     <button>Create account</button>
    </form><p class="help">Already have an account? <a href="/login">Sign in</a>.<br>Joining an existing team? Contact its administrator instead. Use only non-confidential demonstration data.</p>

@@ -21,17 +21,18 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
  }
  static boolean credentialAttempt(HttpServletRequest req){
  String authorization=req.getHeader("Authorization");
- return ((req.getServletPath().equals("/login") || req.getServletPath().equals("/api/account/password") || req.getServletPath().matches("/api/organizations/[^/]+/members/[^/]+/password-reset")) && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
+ return ((req.getServletPath().equals("/login") || req.getServletPath().equals("/api/account/password") || req.getServletPath().equals("/api/account/recovery-code") || req.getServletPath().equals("/recover") || req.getServletPath().matches("/api/organizations/[^/]+/members/[^/]+/password-reset")) && req.getMethod().equals("POST")) || (authorization!=null&&authorization.regionMatches(true,0,"Basic ",0,6));
  }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
  boolean signup=req.getServletPath().equals("/signup") && req.getMethod().equals("POST");
+ boolean recovery=req.getServletPath().equals("/recover") && req.getMethod().equals("POST");
  boolean login=credentialAttempt(req);
  boolean api=req.getServletPath().startsWith("/api/") && !req.getServletPath().equals("/api/health");
- if((signup||login||api)&&!allow(req.getRemoteAddr()+":"+(signup?"signup":String.valueOf(login)),System.currentTimeMillis()/60000,signup?5:login?20:300)){
+ if((signup||login||api)&&!allow(req.getRemoteAddr()+":"+(signup?"signup":recovery?"recovery":String.valueOf(login)),System.currentTimeMillis()/60000,signup||recovery?5:login?20:300)){
  res.setStatus(429);res.setHeader("Retry-After","60");res.setHeader("Cache-Control","no-store");
- if(signup){
+ if(signup||recovery){
   res.setContentType("text/html;charset=UTF-8");
-  res.getWriter().write("<!doctype html><html lang='en'><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Registration limited | ProofRelay</title></head><body><main><h1>Too many registration attempts</h1><p>Please wait one minute before trying again.</p><a href='/signup'>Return to registration</a> · <a href='/login'>Sign in</a></main></body></html>");return;
+  res.getWriter().write("<!doctype html><html lang='en'><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Try again later | ProofRelay</title></head><body><main><h1>"+(signup?"Too many registration attempts":"Too many recovery attempts")+"</h1><p>Please wait one minute before trying again.</p><a href='"+(signup?"/signup":"/recover")+"'>Try again</a> · <a href='/login'>Sign in</a></main></body></html>");return;
  }
  res.setContentType("application/problem+json");
  res.getWriter().write("{\"status\":429,\"title\":\"Too Many Requests\"}");return;
