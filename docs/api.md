@@ -1,10 +1,14 @@
 # ProofRelay API
 
-All routes except GET /api/health require authentication. Browser sessions use Spring Security form login and logout with CSRF. GET /api/session returns the authenticated email and CSRF header/token. Never log or cache tokens.
+The health and readiness endpoints and public product/authentication pages are unauthenticated. All other API routes require authentication. Browser sessions use Spring Security form login and logout with CSRF. GET /api/session returns the authenticated email and CSRF header/token. Never log or cache tokens.
 
 | Method | Route | Authorization |
 |---|---|---|
 | GET | /api/health | Public |
+| GET | /api/ready | Public, bounded database readiness |
+| GET | /signup | Public HTML registration form and CSRF token |
+| POST | /signup | Anonymous only, form CSRF and registration quota |
+| GET/POST | /login | Public form/session authentication, POST requires CSRF |
 | GET | /api/session | Authenticated |
 | GET | /api/organizations | Own memberships |
 | GET | /api/organizations/{org}/membership | Tenant member |
@@ -58,3 +62,7 @@ Register query parameters: `queue=all|action|waiting|closed`, `status=ALL|DRAFT|
 - POST `/api/organizations/{org}/handover-standards/{id}/archive`: administrator + CSRF; 204. Immutable published standards are archived rather than edited. Existing handovers retain their original policy and requirements.
 - Creating a draft may additionally include `standardId` (active tenant standard), `site` (0–160) and `workContext` (0–1200). If the standard is present, the submitted `requirements` are **additional items only**. The server prepends every mandatory standard item, verifies no duplicates and enforces a combined maximum of 20. Unavailable, archived or foreign standards produce 409. Omitting standardId preserves the existing custom checklist contract.
 - Detail includes site, workContext, standardId and standardName. Register search also matches site and standard name; CSV includes both. The acceptance receipt includes recorded context and the immutable standard identifier.
+
+### Public workspace registration
+
+Submit URL-encoded `organization`, `email`, `password`, `confirmation` and the hidden CSRF field from GET /signup. A successful transaction creates one new organization with one ADMIN account and redirects (303) to /login?registered=1. Sign in separately; no session is established by registration. Passwords must match, contain at least 12 characters, and fit in 72 UTF-8 bytes. Email identifiers are normalized to lowercase; email ownership is not verified. Invalid input is 400, duplicate account is 409, capacity is 503, and rate limit is 429. No password is echoed on failure. Existing signed-in accounts redirect to their current workspace. No existing membership can be claimed by registering.

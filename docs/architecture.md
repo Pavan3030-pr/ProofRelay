@@ -8,7 +8,7 @@ Browser (React + TypeScript) → HTTPS → Spring Boot / Spring Security → Pos
 
 | Module | Responsibility |
 |---|---|
-| identity | Accounts, BCrypt, form login, session fixation protection, operator provisioning |
+| identity | Accounts, BCrypt, form login, session fixation protection, operator and public tenant provisioning |
 | organization | Tenant discovery, role checks, receiver roster and member administration |
 | core | Pure immutable handover domain and state transitions |
 | handover | Tenant-scoped draft and detail queries, transactional workflow, evidence revisions |
@@ -54,3 +54,5 @@ Acceptance targets are stored as PostgreSQL timestamps with time zone and evalua
 V6 adds temporary credential expiry, required password change and an organization-scoped recovery event table. Recovery updates the credential generation and account restrictions in the same transaction as the history event. Full-register exports reuse the register authorization and filter predicates, with a fixed row budget to prevent unbounded downloads.
 
 V7 introduces immutable organization-owned evidence standards with ordered requirements, actor and archival metadata, and a tenant-composite foreign key from handover records. Creation and archival use the existing organization lock, so a draft either captures the full active standard or fails rather than using a concurrently archived version. The server copies requirements into the record in one transaction; archive cannot rewrite existing records. Site and work-context columns default to empty values for existing data.
+
+Public registration is a single transaction: lock the singleton public signup budget row, create an isolated organization, account and ADMIN membership, then increment the successful-registration count. A uniqueness conflict rolls back all changes. Identity remains an unverified email identifier in this free demonstration; member access is assigned by each tenant administrator.

@@ -114,3 +114,22 @@ The preparation and evidence-standard editors guard in-app navigation, organizat
 **Production smoke:** Render deployment `dep-dcl7kneq1p3s73edrjv0` became live on the exact tested source commit. A fresh browser loaded the public preview, attached 2/2 sample documents, offered, returned for correction (0/2), reattached both, re-offered and accepted. Site operations became the current owner, the record showed locked, and the sample receipt was offered. The [database readiness endpoint](https://proofrelay.onrender.com/api/ready) returned `{"status":"UP"}`. The preview is synthetic; authenticated feature regression and concurrent HTTP measurements were conducted against the isolated packaged app, not by changing production credentials or loading production fixtures.
 
 The measurements verify defined correctness and modest concurrent samples, not production latency, sustained-load capacity, or a provider SLA. Independent user research, full manual accessibility review, independent penetration testing, backup/restore drills and external malware detection remain outside this release verification. Free-tier cold starts still apply.
+
+## Release: public registration and first-workspace onboarding — 23 December 2026 (IST)
+
+Application source: [`dec154f`](https://github.com/Pavan3030-pr/ProofRelay/commit/dec154f1581b8bfc14f05035b5f30b8da73cedf6). Render deployment `dep-dclhp5e1egvs73c05mi0` became live at 06:29 IST on 23 December.
+
+| Gate | Observed result |
+|---|---|
+| [Foundation CI](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51213150939) | 34 backend tests, 0 failures/errors/skips; frontend build passed |
+| [Packaged browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51213150950) | 22 passed in 57.4 s, including the new user journey (4.3 s) |
+| [Dependency security](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51213151065) | Both jobs succeeded |
+| [Browser artifact](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51213150950/artifacts/17612960978) | Desktop / 320px signup and new-workspace screenshots, automated accessibility and responsive coverage |
+| PostgreSQL / packaged HTTP register samples | 48 database reads, concurrency 8: p95 31 ms, max 34 ms; 24 authenticated HTTP reads, concurrency 8: p95 56 ms, max 58 ms (isolated CI only) |
+| [Live synthetic production smoke](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214212692) | On the live Render service: signup, anonymous protection, isolated ADMIN workspace, new teammate, persisted draft, evidence upload, offer, correction, revision, acceptance, exact evidence download, receipt, sign-out and fresh sign-in; seven persisted events |
+
+New integration coverage validates CSRF, matching passwords, case-normalized login, no orphan tenant on duplicate email, concurrent duplicate registration, byte-length password validation, quota behavior and tenant isolation. The new isolated browser test follows signup from the sign-in page, verifies validation and retained non-secret fields, provisions a workspace, adds a teammate, saves a handover and signs in again. Actual signup and empty-state screenshots were visually reviewed; [desktop signup](screenshots/redesign/signup-desktop.webp), [320px signup](screenshots/redesign/signup-320.webp), [new workspace](screenshots/redesign/new-workspace.webp).
+
+Live browser observation verified the public landing CTA, sign-in link to registration, complete registration form and [readiness response](https://proofrelay.onrender.com/api/ready) UP. The separate production HTTP smoke is deliberately opt-in; it generated fresh random synthetic credentials in the runner and did not use or modify existing accounts. It retained one isolated synthetic test tenant and its accepted record; it did not expose credentials or tokens. No error-level Render application logs were returned for the checked deployment and smoke window. The latest application source remains the tested and deployed commit; subsequent smoke and documentation commits do not change the application binary.
+
+Registration is bounded (30 successful public workspaces by default; 5 registration POST attempts per remote address per minute). No email verification or email-based administrator recovery; no verified invitation mechanism, external pen test, enterprise SLA or confidential-data readiness. Free-tier cold starts still apply. The workflow uses isolated synthetic data only and is not a load test.
