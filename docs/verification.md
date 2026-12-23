@@ -137,3 +137,22 @@ Registration is bounded (30 successful public workspaces by default; 5 registrat
 ### CI repeatability follow-up
 
 The post-smoke repeat run exposed a real HTTP 429 when the single browser runner reached the production credential rate limit on the last sign-in. The production synthetic workflow had already passed; no production rate limit was weakened. Commit [`9abfe97`](https://github.com/Pavan3030-pr/ProofRelay/commit/9abfe9715f89764e5c4a1dbbf7eb139f3fddba75) splits browser acceptance into independent core and identity jobs, each with its own real PostgreSQL and packaged Spring Boot instance. [Repeat browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214834693) passed 19 core and 3 identity scenarios (22 total, zero failures). [Repeat foundation](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214834635) and [repeat dependency checks](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214834778) also succeeded. [Core evidence](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214834693/artifacts/17614435122) and [identity evidence](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51214834693/artifacts/17611399867). This is a CI-only change, so the exact live application remains `dec154f`.
+
+
+## Release: account lifecycle and production acceptance — 23 December 2026 (IST)
+
+Application source: [`d3f410b`](https://github.com/Pavan3030-pr/ProofRelay/commit/d3f410b18dd5e7aa2b670e2b4e0bc12b5fdefed9), Render deployment `dep-dcli5rss728c739kes60` live at 06:56 IST. No paid service or additional third-party credentials.
+
+| Gate | Observed result |
+|---|---|
+| [Foundation CI](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771166) | 39 backend tests, zero failures/errors/skips; production React/TypeScript build passed |
+| [Browser acceptance](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112) | 24 passed: 19 core, 3 identity, 2 recovery/invitation; real isolated PostgreSQL and packaged application |
+| [Dependency security](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771171) | Both jobs passed |
+| [Actual UI evidence](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112/artifacts/17614352541) | Mobile recovery and join pages passed axe checks and horizontal-overflow assertions; screenshots visually reviewed |
+| [Live synthetic smoke](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51218427006) | Fresh isolated ADMIN signup, private invitation, teammate sign-in, draft/evidence/offer/correction/revision/accept, exact downloaded bytes, receipt, seven retained events, fresh sign-in, recovery and old-session invalidation |
+| PostgreSQL | Flyway 1–10 succeeded. Before rollout: 1 public registration and 2 accepted records; after smoke: 2 public registrations and 3 accepted records, 0 pending invitations. Existing records preserved. |
+| Render logs | No error-level app logs returned for 01:25:03–01:28:18 UTC on 23 December. |
+
+The original invite browser run caught an ambiguous role selector name; the accessible selector label was fixed and the entire regression passed. Account recovery uses a high-entropy single-use code, stored only as its digest and issued after current-password confirmation. Users save the code privately. Invitations are bound to tenant, role and intended email and expire after 48 hours. The live smoke generated synthetic credentials in the runner, retained one isolated synthetic tenant, and neither changed existing accounts nor emitted secrets. The synthetic public preview also completed correction and acceptance in a fresh browser, showing Site operations as current owner.
+
+Authentic invite member directory, join workspace, recovery form and mobile account security captures are available in the [browser evidence artifact](https://github.com/Pavan3030-pr/ProofRelay/actions/runs/51217771112/artifacts/17614352541). Email ownership remains unverified, actual emailed invitations/password resets and MFA are not enabled, and loss of both password and saved code may lock out a sole administrator. The demo is not a certified enterprise product; free-host quotas and cold starts remain. Automated checks do not establish independent security, accessibility or production SLA certification.
