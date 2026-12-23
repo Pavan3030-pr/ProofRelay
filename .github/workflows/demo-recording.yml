@@ -1,0 +1,81 @@
+name: Demo recording
+on:
+  push:
+    branches: [demo-recording]
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: |
+          cat > record-demo.mjs <<'JS'
+          import {chromium} from '@playwright/test';
+          import {expect} from '@playwright/test';
+          import {mkdir,copyFile,writeFile,readFile} from 'node:fs/promises';
+          import path from 'node:path';
+          import {randomBytes} from 'node:crypto';
+          const BASE='https://proofrelay-mauve.vercel.app';
+          const out=path.resolve('../proofrelay-film'); await mkdir(out,{recursive:true});
+          const suffix=randomBytes(3).toString('hex'), email='sender-'+suffix+'@example.test', receiver='receiver-'+suffix+'@example.test', pass='Demo!'+randomBytes(14).toString('hex'), rpass='Demo!'+randomBytes(14).toString('hex');
+          const title='Water pump maintenance – Building A';
+          const browser=await chromium.launch({headless:true});
+          const marks=[], contexts=[], pages=[];
+          const wait=async(p,ms=800)=>p.waitForTimeout(ms);
+          const button=(p,name)=>p.getByRole('button',{name,exact:true});
+          const fill=async(p,name,value)=>{await p.getByLabel(name,{exact:true}).fill(value); await wait(p,300)};
+          const click=async(p,name)=>{await button(p,name).click(); await wait(p,650)};
+          async function open(who){
+           const context=await browser.newContext({viewport:{width:1440,height:900},recordVideo:{dir:out,size:{width:1440,height:900}},acceptDownloads:true});
+           contexts.push(context);
+           await context.addInitScript(()=>{window.addEventListener('DOMContentLoaded',()=>{let dot=document.createElement('div');dot.style.cssText='position:fixed;width:18px;height:18px;border:2px solid #b45423;border-radius:50%;background:#ffab7d44;pointer-events:none;z-index:2147483647;display:none;transform:translate(-50%,-50%);';document.body.append(dot);document.addEventListener('pointermove',e=>{dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px';dot.style.display='block'});document.addEventListener('pointerdown',()=>{dot.style.background='#b4542366'});document.addEventListener('pointerup',()=>{dot.style.background='#ffab7d44'});});});
+           const start=performance.now();const p=await context.newPage();pages.push({p,who,start});p.setDefaultTimeout(45000);return p
+          }
+          function begin(name,p){const s=pages.find(x=>x.p===p);marks.push({name,who:s.who,start:(performance.now()-s.start)/1000});console.log('Stage: '+name)}
+          function end(p){const s=pages.find(x=>x.p===p);marks.at(-1).end=(performance.now()-s.start)/1000}
+          async function upload(p,content){await p.getByLabel('File for requirement 1').setInputFiles({name:'report.txt',mimeType:'text/plain',buffer:Buffer.from(content)});await wait(p,900);await click(p,'Attach evidence');await expect(p.getByText('1 of 1 requirements attached')).toBeVisible();await wait(p,1100)}
+          async function offer(p){await click(p,'Offer for acceptance');await click(p,'Confirm offer');await expect(p.getByText('Awaiting acceptance',{exact:true})).toBeVisible();await wait(p,1400)}
+          let ok=false;
+          try{
+           const p=await open('admin');
+           await p.goto(BASE+'/login',{waitUntil:'domcontentloaded'}); await expect(p.getByLabel('Work email')).toBeVisible();
+           begin('signin',p);await wait(p,2200);await p.getByRole('link',{name:'Create an account',exact:true}).click();await expect(p.getByRole('heading',{name:'Create your workspace'})).toBeVisible();await wait(p,1000);end(p);
+           begin('signup',p);await fill(p,'Workspace name','Riverside Maintenance Demo');await fill(p,'Work email',email);await fill(p,'Password',pass);await fill(p,'Confirm password',pass);await click(p,'Create account');await expect(p.getByRole('status')).toContainText('Workspace created');await wait(p,1000);await fill(p,'Work email',email);await fill(p,'Password',pass);await click(p,'Sign in');await expect(p.getByRole('heading',{name:'No handovers yet'})).toBeVisible();await wait(p,1400);end(p);
+           begin('prepare',p);await click(p,'Add a teammate');await expect(p.getByRole('heading',{name:'Member directory'})).toBeVisible();await fill(p,'Email',receiver);await fill(p,'Initial password',rpass);await click(p,'Add member');await expect(p.getByRole('row').filter({hasText:receiver})).toBeVisible();await click(p,'Handovers');await click(p,'Prepare handover');await fill(p,'Handover title',title);await fill(p,'Proposed receiver email',receiver);await fill(p,'Requirement 1','Maintenance report');await click(p,'Review draft');await click(p,'Save handover draft');await click(p,title);await expect(button(p,'Offer for acceptance')).toBeDisabled();await wait(p,1300);end(p);
+           begin('offer',p);await upload(p,'SYNTHETIC DEMO\nPump A maintenance completed. Visual inspection passed. Final pressure reading pending.');await offer(p);end(p);
+           const q=await open('receiver');await q.goto(BASE+'/login',{waitUntil:'domcontentloaded'});await expect(q.getByLabel('Work email')).toBeVisible();
+           begin('review',q);await fill(q,'Work email',receiver);await fill(q,'Password',rpass);await click(q,'Sign in');await click(q,'Handovers');await q.getByRole('button',{name:/Needs your action/}).click();await click(q,title);await expect(button(q,'Accept responsibility')).toBeVisible();const d=q.waitForEvent('download');await q.getByRole('link',{name:'report.txt ↓'}).click();const report=await d;expect(await readFile(await report.path(),'utf8')).toContain('Final pressure reading pending');await wait(q,700);await fill(q,'Correction reason','Add final pressure reading');await click(q,'Return for correction');await expect(q.getByText('Returned for correction',{exact:true}).first()).toBeVisible();await wait(q,1500);end(q);
+           begin('revise',p);await click(p,'Refresh record');await expect(p.getByText('0 of 1 requirements attached')).toBeVisible();await expect(p.getByText('Add final pressure reading',{exact:true})).toBeVisible();await wait(p,1100);await upload(p,'SYNTHETIC DEMO\nPump A maintenance completed. Visual inspection passed.\nFinal discharge pressure: 3.2 bar. No visible leaks.');await offer(p);end(p);
+           begin('accept',q);await click(q,'Refresh record');await click(q,'Accept responsibility');await click(q,'Confirm accept');await expect(q.getByText('Accepted',{exact:true})).toBeVisible();await expect(q.locator('.ownership-strip .accepted-owner')).toContainText(receiver);await wait(q,1700);await q.screenshot({path:path.join(out,'accepted.png')});const dl=q.waitForEvent('download');await q.getByRole('link',{name:'Download acceptance receipt'}).click();const receipt=await dl;const file=await receipt.path();const result=await readFile(file,'utf8');expect(result).toContain('Status: ACCEPTED');expect(result).toContain('Current owner: '+receiver);expect(result).toContain('Add final pressure reading');expect(result).toContain('SHA-256:');await receipt.saveAs(path.join(out,'receipt.txt'));await wait(q,900);end(q);
+           begin('receipt',q);await q.goto('file://'+path.join(out,'receipt.txt'));await wait(q,2200);await q.screenshot({path:path.join(out,'receipt.png')});end(q);ok=true;
+           console.log('All live assertions passed: signup, sign-in, membership, evidence gating, correction, acceptance, owner, receipt.');
+          } finally{
+           for(const context of contexts) await context.close();
+           for(const {p,who} of pages){const src=await p.video().path();await copyFile(src,path.join(out,who+'.webm'));}
+           await writeFile(path.join(out,'marks.json'),JSON.stringify({ok,marks},null,2));
+           await browser.close();
+          }
+          JS
+          node record-demo.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proofrelay-film
+          path: |
+            proofrelay-film/admin.webm
+            proofrelay-film/receiver.webm
+            proofrelay-film/marks.json
+            proofrelay-film/receipt.txt
+            proofrelay-film/accepted.png
+            proofrelay-film/receipt.png
+          retention-days: 7
